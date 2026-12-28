@@ -24,11 +24,10 @@ type Record struct {
 
 // dnsAnswer est une réponse DNS décodée.
 type dnsAnswer struct {
-	rcode     dnsmessage.RCode
-	secure    bool // validé par DNSSEC
-	authority int
-	addrs     []netip.Addr
-	records   []Record
+	rcode   dnsmessage.RCode
+	secure  bool // validé par DNSSEC
+	addrs   []netip.Addr
+	records []Record
 }
 
 // values rend les valeurs d'un type donné. Accepte un récepteur nil.
@@ -88,7 +87,7 @@ func parseDNS(body []byte) (*dnsAnswer, error) {
 	if !m.Response {
 		return nil, errors.New("DNS : réponse invalide")
 	}
-	a := &dnsAnswer{rcode: m.RCode, secure: m.AuthenticData, authority: len(m.Authorities)}
+	a := &dnsAnswer{rcode: m.RCode, secure: m.AuthenticData}
 	add := func(typ, v string) { a.records = append(a.records, Record{typ, printable(v)}) }
 	for _, r := range m.Answers {
 		switch b := r.Body.(type) {

@@ -48,7 +48,6 @@ func newChecker() *Checker {
 		},
 		resolvers: []string{"https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query"},
 		filters: []filter{
-			{"Quad9", "https://dns.quad9.net/dns-query"},
 			{"Cloudflare Security", "https://security.cloudflare-dns.com/dns-query"},
 			{"DNS4EU", "https://protective.joindns4.eu/dns-query"},
 			{"Control D", "https://freedns.controld.com/p1"},
@@ -119,6 +118,8 @@ func (c *Checker) askFilter(ctx context.Context, endpoint, host string) (a *dnsA
 			why = "connexion impossible"
 		} else if err != nil {
 			why = err.Error()
+		} else if a.rcode == dnsmessage.RCodeRefused {
+			why = "le service refuse la requête"
 		} else {
 			why = "erreur DNS " + strconv.Itoa(int(a.rcode))
 		}
@@ -192,14 +193,10 @@ func answered(a *dnsAnswer) bool {
 var dns4euWarning = netip.MustParseAddr("51.15.69.11")
 
 // blocked compare la réponse d'un filtre à celle d'un DNS neutre.
-// Un refus Quad9 est un NXDOMAIN sans section « authority » ; Cloudflare et Control D répondent 0.0.0.0,
-// DNS4EU l'adresse de sa page d'avertissement.
+// Cloudflare et Control D répondent 0.0.0.0, DNS4EU l'adresse de sa page d'avertissement.
 func blocked(neutral, filtered *dnsAnswer) bool {
 	if neutral == nil || neutral.rcode != dnsmessage.RCodeSuccess || filtered == nil {
 		return false
-	}
-	if filtered.rcode == dnsmessage.RCodeNameError && filtered.authority == 0 {
-		return true
 	}
 	refusal := func(ip netip.Addr) bool { return ip == netip.IPv4Unspecified() || ip == dns4euWarning }
 	real := func(ip netip.Addr) bool { return !refusal(ip) }

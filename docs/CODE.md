@@ -47,14 +47,16 @@ La collecte (`gather`) et le jugement (`judge`) sont séparés : `judge` ne fait
 | Service | Usage |
 | --- | --- |
 | `cloudflare-dns.com`, puis `dns.google` en secours | Enregistrements DNS |
-| `dns.quad9.net`, `security.cloudflare-dns.com`, `protective.joindns4.eu`, `freedns.controld.com` | Réputation |
+| `security.cloudflare-dns.com`, `protective.joindns4.eu`, `freedns.controld.com` | Réputation |
 | `urlhaus-api.abuse.ch`, `safebrowsing.googleapis.com` | Réputation, si une clé est enregistrée |
 | `origin.asn.cymru.com`, par le DNS neutre | Hébergeur |
 | `api.certspotter.com`, `crt.sh` | Sous-domaines, à la demande |
 | `data.iana.org`, puis le registre de l'extension | Âge et bureau d'enregistrement |
 | Le site vérifié, port 443 | Certificat. La page n'est chargée qu'à la demande |
 
-Quad9 signale un blocage par `NXDOMAIN` sans section « authority », Cloudflare et Control D par l'adresse `0.0.0.0`, DNS4EU par celle de sa page d'avertissement (`51.15.69.11`, constatée et non documentée). `blocked` compare ces réponses à celle du DNS neutre.
+Cloudflare et Control D signalent un blocage par l'adresse `0.0.0.0`, DNS4EU par celle de sa page d'avertissement (`51.15.69.11`, constatée et non documentée). `blocked` compare ces réponses à celle du DNS neutre.
+
+Quad9 n'est plus interrogé : il refuse toute requête venant de France depuis le 24 novembre 2026.
 
 ## Règles du verdict
 

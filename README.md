@@ -7,7 +7,7 @@ Colle un nom de domaine ou un lien : l'outil dit s'il semble légitime, et pourq
 
 ## Ce qui est contacté
 
-À chaque vérification, le domaine est envoyé à Cloudflare, Google (en secours), Quad9, DNS4EU, Control D et au registre de l'extension.
+À chaque vérification, le domaine est envoyé à Cloudflare, Google (en secours), DNS4EU, Control D et au registre de l'extension.
 L'adresse IP du site est envoyée à Team Cymru, par DNS. L'outil ouvre aussi une connexion HTTPS vers le site pour lire son certificat.
 
 Seulement si vous le demandez :
