@@ -31,7 +31,8 @@ func (a *App) Subdomains(input string) SubdomainReport { return a.checker.Subdom
 
 func (a *App) LoadKeys() (Keys, error) { return loadKeys() }
 
-func (a *App) SaveKeys(k Keys) error { return saveKeys(k) }
+// SaveKeys rend un texte vide si les clés sont enregistrées, sinon le motif.
+func (a *App) SaveKeys(k Keys) Text { return textOf(saveKeys(k)) }
 
 func main() {
 	assets, err := fs.Sub(frontend, "frontend")

@@ -26,26 +26,21 @@ type Keys struct {
 
 var keyFormat = regexp.MustCompile(`^[A-Za-z0-9_-]{0,200}$`)
 
-// keyError dit, pour l'utilisateur, pourquoi un service refuse sa clé.
-type keyError string
-
-func (e keyError) Error() string { return string(e) }
-
-// refusal rend le motif d'un refus de clé, ou "" si l'erreur vient d'ailleurs.
-func refusal(err error) string {
-	k, _ := errors.AsType[keyError](err)
-	return string(k)
+// refusal rend le motif d'un refus de clé (voir denied), ou un texte vide si l'erreur vient d'ailleurs.
+func refusal(err error) Text {
+	t, _ := errors.AsType[Text](err)
+	return t
 }
 
 // denied lit une réponse en erreur. Google répond 400 aussi bien pour une clé fausse que pour une adresse invalide.
 func denied(status int, body []byte) error {
 	switch {
 	case bytes.Contains(body, []byte(`"SERVICE_DISABLED"`)):
-		return keyError("Clé reconnue, mais l'API Safe Browsing n'est pas activée dans votre projet Google")
+		return tr("Clé reconnue, mais l'API Safe Browsing n'est pas activée dans votre projet Google", "Key recognized, but the Safe Browsing API is not enabled in your Google project")
 	case bytes.Contains(body, []byte(`"API_KEY_SERVICE_BLOCKED"`)):
-		return keyError("Clé reconnue, mais ses restrictions n'autorisent pas l'API Safe Browsing")
+		return tr("Clé reconnue, mais ses restrictions n'autorisent pas l'API Safe Browsing", "Key recognized, but its restrictions do not allow the Safe Browsing API")
 	case status == http.StatusUnauthorized, status == http.StatusForbidden, bytes.Contains(body, []byte(`"API_KEY_INVALID"`)):
-		return keyError("Clé refusée par le service")
+		return tr("Clé refusée par le service", "Key rejected by the service")
 	}
 	return fmt.Errorf("HTTP %d", status)
 }
@@ -75,7 +70,7 @@ func loadKeys() (k Keys, err error) {
 func saveKeys(k Keys) error {
 	k.URLhaus, k.SafeBrowsing = strings.TrimSpace(k.URLhaus), strings.TrimSpace(k.SafeBrowsing)
 	if !keyFormat.MatchString(k.URLhaus) || !keyFormat.MatchString(k.SafeBrowsing) {
-		return errors.New("Une clé ne contient que des lettres, des chiffres, « - » et « _ ». Copiez-la à nouveau.")
+		return tr("Une clé ne contient que des lettres, des chiffres, « - » et « _ ». Copiez-la à nouveau.", "A key contains only letters, digits, “-” and “_”. Copy it again.")
 	}
 	p, err := keysPath()
 	if err != nil {

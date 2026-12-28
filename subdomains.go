@@ -21,7 +21,7 @@ type Subdomain struct {
 }
 
 type SubdomainReport struct {
-	Error   string      `json:"error"`
+	Error   Text        `json:"error"`
 	Partial bool        `json:"partial"` // un des deux registres n'a pas répondu
 	Total   int         `json:"total"`
 	Names   []Subdomain `json:"names"`
@@ -32,7 +32,7 @@ type SubdomainReport struct {
 func (c *Checker) Subdomains(ctx context.Context, input string) SubdomainReport {
 	t, err := parseTarget(input)
 	if err != nil {
-		return SubdomainReport{Error: err.Error()}
+		return SubdomainReport{Error: textOf(err)}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 40*time.Second)
 	defer cancel()
@@ -57,7 +57,7 @@ func (c *Checker) Subdomains(ctx context.Context, input string) SubdomainReport 
 	})
 	wg.Wait()
 	if errSpotter != nil && errCrtsh != nil {
-		return SubdomainReport{Error: "Les registres de certificats n'ont pas répondu ou limitent les demandes. Réessayez dans une heure."}
+		return SubdomainReport{Error: tr("Les registres de certificats n'ont pas répondu ou limitent les demandes. Réessayez dans une heure.", "The certificate logs did not answer or are limiting requests. Try again in an hour.")}
 	}
 
 	var raw []string

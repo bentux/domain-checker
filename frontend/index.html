@@ -17,76 +17,81 @@
 </svg>
 
 <header id="panel" data-verdict="idle">
+  <div id="lang" role="group" aria-label="Langue / Language">
+    <button type="button" class="link" value="fr" lang="fr">Français</button>
+    <button type="button" class="link" value="en" lang="en">English</button>
+  </div>
   <form id="form">
-    <label for="input">Nom de domaine ou lien à vérifier</label>
+    <label for="input" data-t="input"></label>
     <div class="field">
       <input id="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" placeholder="exemple.fr" aria-describedby="error" autofocus>
-      <button id="submit">Vérifier</button>
+      <button id="submit" data-t="submit"></button>
     </div>
     <p id="error" role="alert"></p>
   </form>
   <div id="result" aria-live="polite">
     <p id="address"><span id="prefix">paypal.com.</span><strong id="domain">connexion-client.xyz</strong></p>
     <p id="ascii" hidden></p>
-    <h1 id="headline">Seule la fin de l'adresse dit chez qui vous êtes</h1>
-    <p id="summary">Ici, le site n'a rien à voir avec PayPal. Collez une adresse reçue par e-mail ou SMS : l'outil isole le vrai domaine et vérifie s'il est fiable.</p>
+    <h1 id="headline" data-t="tagline"></h1>
+    <p id="summary" data-t="intro"></p>
   </div>
 </header>
 
 <main id="main" hidden>
   <ul id="findings"></ul>
   <section id="lists" aria-labelledby="lists-title">
-    <h2 id="lists-title">Résultat de chaque liste</h2>
-    <table><thead><tr><th scope="col">Liste</th><th scope="col">Résultat</th></tr></thead><tbody id="list-rows"></tbody></table>
+    <h2 id="lists-title" data-t="lists"></h2>
+    <table><thead><tr><th scope="col" data-t="list"></th><th scope="col" data-t="result"></th></tr></thead><tbody id="list-rows"></tbody></table>
   </section>
   <section id="page">
-    <button id="follow" class="second">Ouvrir et analyser la page</button>
-    <p id="follow-note">L'outil suit le lien jusqu'au bout et lit la page sans l'afficher. L'expéditeur pourra voir que le lien a été ouvert.</p>
+    <button id="follow" class="second" data-t="follow"></button>
+    <p id="follow-note" data-t="followNote"></p>
     <div id="trail" aria-live="polite" hidden>
-      <h2>Chemin suivi par le lien</h2>
+      <h2 data-t="path"></h2>
       <ol id="steps"></ol>
       <p id="trail-error"></p>
-      <button id="next" class="second">Vérifier la destination</button>
+      <button id="next" class="second" data-t="next"></button>
     </div>
   </section>
   <details id="subs">
-    <summary>Sous-domaines</summary>
+    <summary data-t="subs"></summary>
     <p id="subs-note" aria-live="polite"></p>
-    <table id="subs-table" hidden><thead><tr><th scope="col">Nom</th><th scope="col">Type</th><th scope="col">Valeur</th></tr></thead><tbody id="subs-rows"></tbody></table>
+    <table id="subs-table" hidden><thead><tr><th scope="col" data-t="name"></th><th scope="col" data-t="type"></th><th scope="col" data-t="value"></th></tr></thead><tbody id="subs-rows"></tbody></table>
   </details>
   <details id="records">
-    <summary>Enregistrements DNS</summary>
-    <table><thead><tr><th scope="col">Type</th><th scope="col">Valeur</th></tr></thead><tbody id="rows"></tbody></table>
+    <summary data-t="records"></summary>
+    <table><thead><tr><th scope="col" data-t="type"></th><th scope="col" data-t="value"></th></tr></thead><tbody id="rows"></tbody></table>
   </details>
 </main>
 
-<footer><button id="open-keys" class="link">Listes supplémentaires</button></footer>
+<footer><button id="open-keys" class="link" data-t="extra"></button></footer>
 
 <dialog id="keys" aria-labelledby="keys-title">
   <form id="keys-form">
-    <h2 id="keys-title">Listes supplémentaires</h2>
-    <p>L'outil fonctionne sans ces clés. Elles sont gratuites pour un usage personnel et ajoutent deux listes de sites malveillants.</p>
-    <label for="key-urlhaus">Clé URLhaus</label>
+    <h2 id="keys-title" data-t="extra"></h2>
+    <p data-t="keysIntro"></p>
+    <label for="key-urlhaus" data-t="keyUrlhaus"></label>
     <input id="key-urlhaus" type="password" autocomplete="off" maxlength="200">
-    <p class="hint">À créer sur auth.abuse.ch. URLhaus reçoit le domaine vérifié.</p>
-    <label for="key-google">Clé Google Safe Browsing</label>
+    <p class="hint" data-t="hintUrlhaus"></p>
+    <label for="key-google" data-t="keyGoogle"></label>
     <input id="key-google" type="password" autocomplete="off" maxlength="200">
-    <p class="hint">À créer sur console.cloud.google.com, API « Safe Browsing ». Google reçoit l'adresse vérifiée sans ses paramètres, peut la réutiliser et ne garantit pas l'exactitude de ses avis.</p>
+    <p class="hint" data-t="hintGoogle"></p>
     <p id="keys-error" role="alert"></p>
     <div class="field">
-      <button id="keys-save" class="second">Enregistrer</button>
-      <button id="keys-close" type="button" class="link">Annuler</button>
+      <button id="keys-save" class="second" data-t="save"></button>
+      <button id="keys-close" type="button" class="link" data-t="cancel"></button>
     </div>
   </form>
 </dialog>
 <dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
-  <h2 id="confirm-title">Ouvrir cette page quand même ?</h2>
-  <p id="confirm-text">Ce site est déjà jugé dangereux. L'outil lit la page sans l'afficher ni exécuter son code, mais le site verra votre adresse IP et l'escroc pourra savoir que son lien a été ouvert.</p>
+  <h2 id="confirm-title" data-t="confirmTitle"></h2>
+  <p id="confirm-text" data-t="confirmText"></p>
   <div class="field">
-    <button id="confirm-no" class="second" autofocus>Ne pas ouvrir</button>
-    <button id="confirm-yes" class="link">Ouvrir et analyser</button>
+    <button id="confirm-no" class="second" autofocus data-t="confirmNo"></button>
+    <button id="confirm-yes" class="link" data-t="confirmYes"></button>
   </div>
 </dialog>
+<script src="texts.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

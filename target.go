@@ -1,7 +1,6 @@
 package main
 
 import (
-	"errors"
 	"net/netip"
 	"net/url"
 	"regexp"
@@ -38,7 +37,7 @@ var platforms = func() map[string]string {
 	return m
 }()
 
-var errInput = errors.New("Saisissez un nom de domaine, par exemple exemple.fr")
+var errInput = tr("Saisissez un nom de domaine, par exemple exemple.fr", "Enter a domain name, for example example.com")
 
 // cleanURL lit la saisie comme le ferait un navigateur, en http(s) et sans identifiants.
 func cleanURL(input string) (*url.URL, error) {
@@ -76,7 +75,7 @@ func parseTarget(input string) (Target, error) {
 	}
 	name := strings.TrimSuffix(u.Hostname(), ".")
 	if _, err := netip.ParseAddr(name); err == nil {
-		return Target{}, errors.New("Ceci est une adresse IP. Saisissez un nom de domaine, par exemple exemple.fr")
+		return Target{}, tr("Ceci est une adresse IP. Saisissez un nom de domaine, par exemple exemple.fr", "This is an IP address. Enter a domain name, for example example.com")
 	}
 	host, err := toASCII.ToASCII(name)
 	if err != nil || len(host) > 253 || !hostname.MatchString(host) {
@@ -102,7 +101,7 @@ func parseTarget(input string) (Target, error) {
 		}
 	}
 	if host == suffix {
-		return Target{}, errors.New("« " + host + " » est une extension, pas un nom de domaine. Saisissez par exemple exemple." + host)
+		return Target{}, tr("« %[1]s » est une extension, pas un nom de domaine. Saisissez par exemple exemple.%[1]s", "“%[1]s” is an extension, not a domain name. Enter for example example.%[1]s", host)
 	}
 	rest := strings.TrimSuffix(host, "."+suffix)
 	return Target{Host: host, Domain: rest[strings.LastIndex(rest, ".")+1:] + "." + suffix}, nil

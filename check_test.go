@@ -47,7 +47,7 @@ func TestParseTarget(t *testing.T) {
 		}
 	}
 	for _, in := range []string{"", "localhost", "192.168.1.1", "http://[::1]/", "co.uk", "a..fr", "javascript:alert(1)", "exemple .fr", strings.Repeat("a", 64) + ".fr", "ex\nemple.fr"} {
-		if got, err := parseTarget(in); err == nil {
+		if got, err := parseTarget(in); err == nil || textOf(err).FR == textOf(err).EN {
 			t.Errorf("%q accepté : %+v", in, got)
 		}
 	}
@@ -124,12 +124,12 @@ func TestVerdict(t *testing.T) {
 		"mot courant récent":   {"orange-county.com", "caution", young},
 		"filtres muets":        {"exemple.fr", "caution", func(f *Facts) { f.Filters[0].Answered = false; f.Filters[1].Answered = false }},
 		"clé refusée": {"exemple.fr", "safe", func(f *Facts) {
-			f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", Refused: "Clé refusée par le service"})
+			f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", Refused: tr("Clé refusée par le service", "Key rejected by the service")})
 		}},
 		"signalé autrefois": {"exemple.fr", "caution", func(f *Facts) {
 			f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", Answered: true, Past: true})
 		}},
-		"hébergeur connu":          {"exemple.fr", "safe", func(f *Facts) { f.Hosting = &Hosting{"Cloudflare, Inc.", "États-Unis"} }},
+		"hébergeur connu":          {"exemple.fr", "safe", func(f *Facts) { f.Hosting = &Hosting{"Cloudflare, Inc.", tr("États-Unis", "United States")} }},
 		"un filtre muet":           {"exemple.fr", "safe", func(f *Facts) { f.Filters[0].Answered = false }},
 		"registre en panne":        {"exemple.fr", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errors.New("panne") }},
 		"registre muet par choix":  {"exemple.de", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errNoRDAP }},
@@ -152,7 +152,9 @@ func TestVerdict(t *testing.T) {
 		f := good(c.host)
 		c.change(&f)
 		if r := judge(f); r.Verdict != c.want {
-			t.Errorf("%s : %s (%s), attendu %s", name, r.Verdict, r.Summary, c.want)
+			t.Errorf("%s : %s (%s), attendu %s", name, r.Verdict, r.Summary.FR, c.want)
+		} else {
+			bilingual(t, name, append(r.Findings, r.Lists...), r.Headline, r.Summary)
 		}
 	}
 }
@@ -225,7 +227,7 @@ func TestCheckEndToEnd(t *testing.T) {
 		}
 		r := c.Check(context.Background(), "gentil.com")
 		out, _ := json.Marshal(r)
-		if r.Verdict != "safe" || !strings.Contains(string(out), "1er février 2001 chez Bureau Test") {
+		if r.Verdict != "safe" || !strings.Contains(string(out), "1er février 2001 chez Bureau Test") || !strings.Contains(string(out), "Registered on 1 February 2001 with Bureau Test") {
 			t.Errorf("%s : %s", f, out)
 		}
 		for _, want := range []Record{{"TXT", "v=spf1 <b>·"}, {"CAA", "issue ca.test"}} {
@@ -235,7 +237,7 @@ func TestCheckEndToEnd(t *testing.T) {
 		}
 	}
 	c.filters = []filter{{"Filtre", srv.URL + "/refused"}}
-	if r := c.Check(context.Background(), "gentil.com"); r.Verdict != "caution" || !strings.Contains(r.Lists[0].Detail, "refuse la requête") {
+	if r := c.Check(context.Background(), "gentil.com"); r.Verdict != "caution" || !strings.Contains(r.Lists[0].Detail.FR, "refuse la requête") {
 		t.Errorf("refus : %s %+v", r.Verdict, r.Lists)
 	}
 }
@@ -244,11 +246,11 @@ func TestAskFilterWhy(t *testing.T) {
 	srv := httptest.NewTLSServer(http.NotFoundHandler())
 	c := newChecker()
 	c.client.Transport = srv.Client().Transport
-	if a, why := c.askFilter(context.Background(), srv.URL, "a.com"); a != nil || why != "DNS : HTTP 404" {
+	if a, why := c.askFilter(context.Background(), srv.URL, "a.com"); a != nil || why != same("HTTP 404") {
 		t.Error(a, why)
 	}
 	srv.Close()
-	if a, why := c.askFilter(context.Background(), srv.URL, "a.com"); a != nil || why != "connexion impossible" {
+	if a, why := c.askFilter(context.Background(), srv.URL, "a.com"); a != nil || why.FR != "connexion impossible" {
 		t.Error(a, why)
 	}
 }

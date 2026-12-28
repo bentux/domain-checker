@@ -1,73 +1,87 @@
-# Notes de version
+# Release notes
 
-## 1.2.0 (28 décembre 2026)
+## 1.3.0 (28 December 2026)
 
-### Nouveautés
+### New
 
-- **Nouveau nom** : Domaine checker devient Domain checker. Les clés déjà enregistrées sont reprises.
-- **Résultat de chaque liste** : une section montre l'avis de Cloudflare, DNS4EU, Control D, URLhaus et Google Safe Browsing : rien trouvé, signalé, pas d'avis, clé refusée ou pas de clé.
-- **Avertissement** avant d'ouvrir et d'analyser la page d'un site déjà jugé dangereux.
-- Une clé Google refusée est expliquée : clé fausse, API non activée ou clé restreinte.
-- Après l'enregistrement d'une clé, la vérification affichée est relancée.
+- **French and English interface**: choose the language at the top right of the window. The choice is remembered, and the first launch follows the Windows language.
+- Switching language translates the result on screen without running the check again.
+- The README, the code documentation and the release notes are now in English.
 
-### Corrections
+### SHA-256 checksum
 
-- **Quad9 est retiré** : ce service refuse toute requête venant de France depuis le 24 novembre 2026. Les versions 1.0.0 et 1.1.0 n'y ont donc plus son avis.
-- Un filtre qui ne répond pas est interrogé une seconde fois. S'il reste muet, le motif est affiché.
-- Une adresse refusée par Google n'est plus présentée comme une clé refusée.
+`4635bf9731f25d486d4fae0bde91249345fefd2c6a09a504073ab32ff8066b0a` DomainChecker.exe
 
-### Empreinte SHA-256
+## 1.2.0 (28 December 2026)
+
+### New
+
+- **New name**: Domaine checker becomes Domain checker. Keys already saved are carried over.
+- **Result from each list**: a section shows the opinion of Cloudflare, DNS4EU, Control D, URLhaus and Google Safe Browsing: nothing found, reported, no opinion, key rejected or no key.
+- **Warning** before opening and analyzing the page of a site already rated dangerous.
+- A rejected Google key is explained: wrong key, API not enabled or restricted key.
+- After a key is saved, the check on screen is run again.
+
+### Fixed
+
+- **Quad9 is removed**: this service has refused all requests from France since 24 November 2026. Versions 1.0.0 and 1.1.0 therefore no longer get its opinion there.
+- A filter that does not answer is queried a second time. If it stays silent, the reason is shown.
+- An address rejected by Google is no longer presented as a rejected key.
+
+### SHA-256 checksum
 
 `8bad66a1cb63932af1918f1df167568f5ab9296141142d3905afb0d45b3da5c6` DomainChecker.exe
 
-## 1.1.0 (28 décembre 2026)
+## 1.1.0 (28 December 2026)
 
-### Nouveautés
+Not published as a separate release: its changes are in 1.2.0.
 
-- **Analyse de la page**, à la demande : l'outil suit les redirections jusqu'à la destination, puis repère les demandes de mot de passe ou de carte, les marques usurpées, les formulaires envoyés ailleurs et les téléchargements. Le code de la page n'est jamais exécuté.
-- **Sous-domaines**, à la demande : liste tirée des registres publics de certificats, avec les adresses de chacun.
-- **Deux listes de blocage de plus**, sans clé : DNS4EU et Control D.
-- **Deux listes facultatives** avec une clé gratuite : URLhaus et Google Safe Browsing.
-- **Hébergeur** du site et pays d'enregistrement de son réseau.
+### New
 
-### Limites connues
+- **Page analysis**, on request: the tool follows redirects to the destination, then looks for requests for a password or card, impersonated brands, forms sent elsewhere and downloads. The page's code is never run.
+- **Subdomains**, on request: a list taken from the public certificate logs, with the addresses of each.
+- **Two more blocklists**, without a key: DNS4EU and Control D.
+- **Two optional lists** with a free key: URLhaus and Google Safe Browsing.
+- **Host** of the site and country where its network is registered.
 
-- La liste des sous-domaines n'est jamais garantie complète. Sans clé, Cert Spotter n'accepte qu'une dizaine de recherches par heure.
-- Une page construite par du code n'est analysée qu'en partie, et certains sites refusent les outils automatiques.
-- Les limites de la version 1.0.0 restent valables.
+### Known limits
 
-### Confidentialité
+- The list of subdomains is never guaranteed to be complete. Without a key, Cert Spotter accepts only about ten searches per hour.
+- A page built by code is only partly analyzed, and some sites refuse automated tools.
+- The limits of version 1.0.0 still apply.
 
-Le domaine est aussi envoyé à DNS4EU et Control D, et l'adresse IP du site à Team Cymru. Ouvrir une page peut signaler à l'expéditeur que son lien a été suivi : l'outil ne le fait que si vous cliquez.
+### Privacy
 
-### Empreinte SHA-256
+The domain is also sent to DNS4EU and Control D, and the site's IP address to Team Cymru. Opening a page may tell the sender that the link was followed: the tool only does so if you click.
+
+### SHA-256 checksum
 
 `6050982b6b66315b9ff2233dcade3872d3802d9a9357ae309ed03e4a3bc07262` DomaineChecker.exe
 
-## 1.0.0 (28 décembre 2026)
+## 1.0.0 (28 December 2026)
 
-Première version de Domain checker, un exe portable pour Windows 10 et 11 (64 bits).
+First version of Domain checker, a portable exe for Windows 10 and 11 (64-bit).
 
-### Fonctions
+### Features
 
-- Vérification d'un nom de domaine ou d'un lien collé, avec un verdict en couleur et son explication.
-- Mise en évidence du vrai domaine dans l'adresse.
-- Réputation auprès de Quad9 et de Cloudflare.
-- Âge du domaine et bureau d'enregistrement, auprès du registre officiel.
-- Détection des imitations de marques connues et des caractères trompeurs.
-- Contrôle du DNS, du certificat HTTPS et de la protection des e-mails (SPF, DMARC).
-- Liste des enregistrements DNS du domaine.
+- Checks a domain name or a pasted link, with a color-coded verdict and its explanation.
+- Highlights the real domain in the address.
+- Reputation from Quad9 and Cloudflare.
+- Domain age and registrar, from the official registry.
+- Detects imitations of known brands and deceptive characters.
+- Checks DNS, the HTTPS certificate and email protection (SPF, DMARC).
+- Lists the domain's DNS records.
 
-### Limites connues
+### Known limits
 
-- Les extensions .de, .eu, .be, .ch, .it, .es, .io, .co et .ru, entre autres, ne donnent pas l'âge du domaine. Hors marques reconnues, le verdict reste alors orange.
-- Une arnaque récente peut ne pas encore être signalée : un verdict vert n'est pas une garantie.
-- L'exe n'est pas signé, donc Windows peut afficher un avertissement au premier lancement.
+- The extensions .de, .eu, .be, .ch, .it, .es, .io, .co and .ru, among others, do not give the domain's age. Except for recognized brands, the verdict then stays orange.
+- A recent scam may not have been reported yet: a green verdict is not a guarantee.
+- The exe is not signed, so Windows may show a warning on first launch.
 
-### Confidentialité
+### Privacy
 
-Le domaine saisi est envoyé à Cloudflare, Quad9 et au registre, et à Google en secours. Aucun compte ni aucune clé.
+The domain you enter is sent to Cloudflare, Quad9 and the registry, and to Google as a fallback. No account and no key.
 
-### Empreinte SHA-256
+### SHA-256 checksum
 
 `0c9f3f9c11a17d6368db2ba3b87dd47cd3ca14b590413fd477293867833122ce` DomaineChecker.exe

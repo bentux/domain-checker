@@ -1,103 +1,113 @@
-# Documentation du code
+# Code documentation
 
-## Vue d'ensemble
+## Overview
 
-L'application est un exécutable Go unique. Wails affiche `frontend/` dans une fenêtre WebView2 et relie le JavaScript au Go par les méthodes de `App` : `Check`, `Follow`, `Subdomains`, `LoadKeys` et `SaveKeys`.
+The application is a single Go executable. Wails displays `frontend/` in a WebView2 window and connects the JavaScript to Go through the methods of `App`: `Check`, `Follow`, `Subdomains`, `LoadKeys` and `SaveKeys`.
 
 ```mermaid
 flowchart LR
-  UI[frontend/app.js] -->|saisie| Check[check.go<br>Check]
+  UI[frontend/app.js] -->|input| Check[check.go<br>Check]
   Check --> Parse[target.go<br>parseTarget]
   Parse --> Gather[check.go<br>gather]
-  Gather --> DNS[dns.go<br>DNS neutre et filtres]
-  Gather --> RDAP[rdap.go<br>registre]
-  Gather --> TLS[check.go<br>certificat]
-  Gather --> Lists[lists.go<br>listes à clé]
-  Gather --> Hosting[hosting.go<br>hébergeur]
+  Gather --> DNS[dns.go<br>neutral DNS and filters]
+  Gather --> RDAP[rdap.go<br>registry]
+  Gather --> TLS[check.go<br>certificate]
+  Gather --> Lists[lists.go<br>lists with a key]
+  Gather --> Hosting[hosting.go<br>host]
   DNS & RDAP & TLS & Lists & Hosting -->|Facts| Judge[verdict.go<br>judge]
   Brands[brands.go<br>imitations] --> Judge
   Judge -->|Report| UI
-  UI -->|à la demande| Follow[follow.go<br>Follow] --> Page[page.go<br>judgePage] -->|Trail| UI
-  UI -->|à la demande| Subs[subdomains.go<br>Subdomains] --> UI
+  UI -->|on request| Follow[follow.go<br>Follow] --> Page[page.go<br>judgePage] -->|Trail| UI
+  UI -->|on request| Subs[subdomains.go<br>Subdomains] --> UI
 ```
 
-La collecte (`gather`) et le jugement (`judge`) sont séparés : `judge` ne fait aucun appel réseau, donc chaque règle se teste sans Internet.
+Collecting (`gather`) and judging (`judge`) are separate: `judge` makes no network call, so every rule can be tested offline.
 
-## Fichiers
+## Files
 
-| Fichier | Rôle |
+| File | Role |
 | --- | --- |
-| `main.go` | Fenêtre et liaison avec l'interface |
-| `target.go` | Lecture de la saisie, domaine réservé, plateformes ouvertes à tous |
-| `check.go` | Requêtes en parallèle, détection des blocages, certificat |
-| `dns.go` | DNS par HTTPS (RFC 8484), nettoyage du texte reçu, adresses privées |
-| `rdap.go` | Registre officiel : création, expiration, bureau d'enregistrement |
-| `brands.go` | Marques surveillées et détection des imitations |
-| `follow.go` | Suivi des redirections, connexion limitée aux adresses publiques |
-| `page.go` | Lecture de la page d'arrivée et constats |
-| `subdomains.go` | Sous-domaines d'après les registres de certificats |
-| `lists.go` | URLhaus, Google Safe Browsing et enregistrement des clés |
-| `hosting.go` | Réseau et pays de l'adresse IP |
-| `verdict.go` | Constats, verdict et textes |
-| `frontend/` | Interface en HTML, CSS et JavaScript sans dépendance |
-| `winres/` | Icône, manifeste et version de l'exe |
+| `main.go` | Window and link with the interface |
+| `target.go` | Reading the input, registered domain, platforms open to anyone |
+| `check.go` | Parallel requests, block detection, certificate |
+| `dns.go` | DNS over HTTPS (RFC 8484), cleaning of received text, private addresses |
+| `rdap.go` | Official registry: creation, expiry, registrar |
+| `brands.go` | Watched brands and imitation detection |
+| `follow.go` | Following redirects, connections limited to public addresses |
+| `page.go` | Reading the final page and its findings |
+| `subdomains.go` | Subdomains from the certificate logs |
+| `lists.go` | URLhaus, Google Safe Browsing and key storage |
+| `hosting.go` | Network and country of the IP address |
+| `verdict.go` | Findings, verdict and their texts |
+| `text.go` | French and English texts |
+| `frontend/` | Interface in HTML, CSS and JavaScript, no dependency. `texts.js` holds its fixed texts |
+| `winres/` | Icon, manifest and version of the exe |
 
-## Services interrogés
+## Languages
 
-| Service | Usage |
+Go always returns every sentence in both languages (`Text`, `{ fr, en }` in JSON) and the interface shows one. Switching language therefore sends no request and keeps the result on screen.
+
+- `tr("français", "English", values...)` fills both sentences with the same values.
+- In JavaScript, `say(element, text)` displays a `Text` and remembers it, and `setLang` refreshes everything shown.
+- `bilingual`, in the tests, rejects a missing translation.
+
+## Services queried
+
+| Service | Use |
 | --- | --- |
-| `cloudflare-dns.com`, puis `dns.google` en secours | Enregistrements DNS |
-| `security.cloudflare-dns.com`, `protective.joindns4.eu`, `freedns.controld.com` | Réputation |
-| `urlhaus-api.abuse.ch`, `safebrowsing.googleapis.com` | Réputation, si une clé est enregistrée |
-| `origin.asn.cymru.com`, par le DNS neutre | Hébergeur |
-| `api.certspotter.com`, `crt.sh` | Sous-domaines, à la demande |
-| `data.iana.org`, puis le registre de l'extension | Âge et bureau d'enregistrement |
-| Le site vérifié, port 443 | Certificat. La page n'est chargée qu'à la demande |
+| `cloudflare-dns.com`, then `dns.google` as a fallback | DNS records |
+| `security.cloudflare-dns.com`, `protective.joindns4.eu`, `freedns.controld.com` | Reputation |
+| `urlhaus-api.abuse.ch`, `safebrowsing.googleapis.com` | Reputation, if a key is saved |
+| `origin.asn.cymru.com`, through the neutral DNS | Host |
+| `api.certspotter.com`, `crt.sh` | Subdomains, on request |
+| `data.iana.org`, then the registry of the extension | Age and registrar |
+| The checked site, port 443 | Certificate. The page is only loaded on request |
 
-Cloudflare et Control D signalent un blocage par l'adresse `0.0.0.0`, DNS4EU par celle de sa page d'avertissement (`51.15.69.11`, constatée et non documentée). `blocked` compare ces réponses à celle du DNS neutre.
+Cloudflare and Control D signal a block with the address `0.0.0.0`, DNS4EU with that of its warning page (`51.15.69.11`, observed and undocumented). `blocked` compares these answers with that of the neutral DNS.
 
-Quad9 n'est plus interrogé : il refuse toute requête venant de France depuis le 24 novembre 2026.
+Quad9 is no longer queried: it has refused all requests from France since 24 November 2026.
 
-## Règles du verdict
+## Verdict rules
 
-Le constat le plus grave l'emporte (`conclude`).
+The most serious finding wins (`conclude`).
 
 | Verdict | Condition |
 | --- | --- |
-| `danger` | Bloqué par un filtre, ou imitation d'une marque avec un domaine de moins d'un an |
-| `caution` | Au moins un avertissement, un contrôle important sans réponse, ou un âge inconnu |
-| `safe` | Aucun des cas précédents |
-| `absent` | Le DNS répond que le nom n'existe pas |
-| `failed` | Aucun DNS n'a répondu |
+| `danger` | Blocked by a filter, or imitation of a brand with a domain less than a year old |
+| `caution` | At least one warning, an important check without an answer, or an unknown age |
+| `safe` | None of the above |
+| `absent` | DNS answers that the name does not exist |
+| `failed` | No DNS service answered |
 
-Avertissements : domaine de moins de 90 jours, imitation, plateforme ouverte à tous, certificat invalide ou HTTPS absent, adresse privée, DNS en erreur, domaine sans site ni messagerie, suspendu, expiré ou absent du registre.
+Warnings: domain less than 90 days old, imitation, platform open to anyone, invalid certificate or no HTTPS, private address, faulty DNS, domain with neither website nor email, suspended, expired or missing from the registry.
 
-Une marque qui est aussi un mot courant (`common`, comme Orange) ne donne jamais `danger` quand elle est seulement incluse dans le nom. Une simple ressemblance n'est plus signalée comme suspecte après cinq ans d'existence.
+A brand that is also a common word (`common`, like Orange) never gives `danger` when it is merely included in the name. A simple resemblance is no longer reported as suspicious after five years of existence.
 
-L'analyse de la page passe par la même fonction `conclude`, et ne peut qu'aggraver le verdict affiché.
+Page analysis goes through the same `conclude` function, and can only make the displayed verdict worse.
 
-## Sécurité
+## Security
 
-- `Follow` ne fait que lire : pas de script, pas d'image, pas d'affichage. Taille, durée et nombre de redirections sont limités.
-- `dialPublic` contrôle l'adresse IP à chaque connexion, redirections comprises.
-- `denied` distingue une clé refusée, une API non activée et une panne ; `listLine` affiche cet état pour chaque liste.
-- Les clés voyagent dans un en-tête, jamais dans l'adresse, et les redirections sont refusées pour ces appels.
-- Tout ce qui vient du DNS, du registre ou du certificat est non fiable : taille limitée, caractères de contrôle remplacés (`printable`), affichage par `textContent` et CSP stricte.
-- `isPublic` empêche un domaine piégé de faire contacter le réseau local.
-- Les redirections hors HTTPS sont refusées et les certificats toujours vérifiés.
+- `Follow` only reads: no script, no image, no display. Size, duration and number of redirects are limited.
+- `dialPublic` checks the IP address on every connection, redirects included.
+- `denied` tells apart a rejected key, an API that is not enabled and an outage; `listLine` shows this state for each list.
+- Keys travel in a header, never in the address, and redirects are refused for these calls.
+- Everything that comes from DNS, the registry or the certificate is untrusted: limited size, control characters replaced (`printable`), display through `textContent` and a strict CSP.
+- `isPublic` prevents a rigged domain from making the tool contact the local network.
+- For service requests, redirects outside HTTPS are refused and certificates are always verified.
 
-## Modifier l'outil
+## Changing the tool
 
-- **Ajouter une marque** : une ligne `add(...)` dans `brands.go`, domaine principal en premier.
-- **Ajouter une plateforme** : son nom dans `platforms`, dans `target.go`.
-- **Ajouter un contrôle** : un champ dans `Facts`, sa collecte dans `gather`, son constat dans `judge`, un cas dans `TestVerdict`.
+- **Add a brand**: one `add(...)` line in `brands.go`, main domain first.
+- **Add a platform**: its name in `platforms`, in `target.go`.
+- **Add a check**: a field in `Facts`, its collection in `gather`, its finding in `judge` with `tr`, a case in `TestVerdict`.
+- **Change a text**: `texts.js` for the interface, the matching `tr` call for a result.
 
-## Compiler et tester
+## Building and testing
 
 ```sh
 go install github.com/tc-hib/go-winres@v0.3.3
-./build.sh                                       # Linux, macOS ou Git Bash
-go test .                                        # sans Internet
-LIVE=laposte.fr,exemple.com go test -run TestLive -v .   # vrais services, PAGES=1 pour ouvrir aussi les pages
+./build.sh                                       # Linux, macOS or Git Bash
+go test .                                        # offline
+LIVE=laposte.fr,example.com go test -run TestLive -v .   # real services, PAGES=1 to open the pages too
 go test -run xxx -fuzz FuzzParseTarget -fuzztime 20s .
 ```

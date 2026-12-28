@@ -3,7 +3,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -69,7 +68,7 @@ func queryDoH(ctx context.Context, client *http.Client, endpoint, name string, t
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("DNS : HTTP %d", resp.StatusCode)
+		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 65536))
 	if err != nil {
@@ -85,7 +84,7 @@ func parseDNS(body []byte) (*dnsAnswer, error) {
 		return nil, err
 	}
 	if !m.Response {
-		return nil, errors.New("DNS : réponse invalide")
+		return nil, tr("réponse DNS invalide", "invalid DNS answer")
 	}
 	a := &dnsAnswer{rcode: m.RCode, secure: m.AuthenticData}
 	add := func(typ, v string) { a.records = append(a.records, Record{typ, printable(v)}) }

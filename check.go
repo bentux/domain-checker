@@ -10,7 +10,6 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
-	"strconv"
 	"sync"
 	"time"
 
@@ -85,11 +84,11 @@ type FilterResult struct {
 	Name      string
 	Answered  bool
 	Blocked   bool
-	Past      bool   // signalé, mais plus actif
-	Elsewhere bool   // signalé sur un site ouvert à tous, sans lien établi avec l'adresse
-	NoKey     bool   // pas consulté
-	Refused   string // motif du refus de la clé
-	Why       string // motif d'une absence de réponse, s'il est connu
+	Past      bool // signalé, mais plus actif
+	Elsewhere bool // signalé sur un site ouvert à tous, sans lien établi avec l'adresse
+	NoKey     bool // pas consulté
+	Refused   Text // motif du refus de la clé
+	Why       Text // motif d'une absence de réponse, s'il est connu
 }
 
 // resolve interroge les DNS neutres dans l'ordre et rend la première réponse, ou nil.
@@ -103,25 +102,25 @@ func (c *Checker) resolve(ctx context.Context, name string, typ dnsmessage.Type)
 }
 
 // askFilter interroge un filtre, deux fois s'il le faut : une coupure brève ne doit pas priver d'un avis.
-func (c *Checker) askFilter(ctx context.Context, endpoint, host string) (a *dnsAnswer, why string) {
+func (c *Checker) askFilter(ctx context.Context, endpoint, host string) (a *dnsAnswer, why Text) {
 	for range 2 {
 		try, cancel := context.WithTimeout(ctx, 5*time.Second)
 		var err error
 		a, err = queryDoH(try, c.client, endpoint, host, dnsmessage.TypeA)
 		cancel()
 		if answered(a) {
-			return a, ""
+			return a, Text{}
 		}
 		if u, isNet := errors.AsType[*url.Error](err); isNet && u.Timeout() {
-			why = "délai dépassé"
+			why = tr("délai dépassé", "timed out")
 		} else if isNet {
-			why = "connexion impossible"
+			why = tr("connexion impossible", "could not connect")
 		} else if err != nil {
-			why = err.Error()
+			why = textOf(err)
 		} else if a.rcode == dnsmessage.RCodeRefused {
-			why = "le service refuse la requête"
+			why = tr("le service refuse la requête", "the service refuses the request")
 		} else {
-			why = "erreur DNS " + strconv.Itoa(int(a.rcode))
+			why = tr("erreur DNS %d", "DNS error %d", int(a.rcode))
 		}
 		c.client.CloseIdleConnections() // le second essai ne doit pas reprendre une connexion morte
 	}
@@ -221,13 +220,13 @@ func dialCert(ctx context.Context, host string, ip netip.Addr) (*x509.Certificat
 func (c *Checker) Check(ctx context.Context, input string) Report {
 	t, err := parseTarget(input)
 	if err != nil {
-		return Report{Error: err.Error()}
+		return Report{Error: textOf(err)}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 	u, err := cleanURL(input)
 	if err != nil {
-		return Report{Error: err.Error()}
+		return Report{Error: textOf(err)}
 	}
 	return judge(c.gather(ctx, t, u.Scheme+"://"+t.Host+u.EscapedPath()))
 }
