@@ -2,8 +2,8 @@
 const $ = (id) => document.getElementById(id);
 const order = ["bad", "warn", "unknown", "ok", "info"];
 
-// say affiche un texte { fr, en } et le retient, pour pouvoir changer de langue sans rien relancer.
-// Tout texte venant du réseau passe par textContent, jamais par du HTML.
+// say displays a { fr, en } text and remembers it, so the language can change without rerunning anything.
+// All text from the network goes through textContent, never through HTML.
 let lang = "en";
 const said = new WeakMap();
 function say(e, text) {
@@ -21,7 +21,7 @@ function setLang(l) {
 }
 
 for (const e of document.querySelectorAll("[data-t]")) say(e, ui[e.dataset.t]);
-// shortcut: choix gardé par WebView2, donc par nom d'exe ; à mettre à côté des clés si l'oubli après renommage gêne.
+// shortcut: choice kept by WebView2, so per exe name; store it with the keys if forgetting it after a rename is a problem.
 const saved = localStorage.getItem("lang");
 setLang(["fr", "en"].includes(saved) ? saved : navigator.language.startsWith("fr") ? "fr" : "en");
 $("lang").addEventListener("click", (event) => {
@@ -46,7 +46,7 @@ function icon(level) {
   return svg;
 }
 
-let checked = { input: "" }; // un objet neuf par résultat affiché
+let checked = { input: "" }; // a new object for each result displayed
 let findings = [];
 const rank = { "": 0, safe: 1, caution: 2, danger: 3 };
 
@@ -80,7 +80,7 @@ function resetFollow() {
 }
 
 function show(r) {
-  $("confirm").close(); // la question portait sur le résultat précédent
+  $("confirm").close(); // the question was about the previous result
   setVerdict(r);
   $("prefix").textContent = r.prefix;
   $("domain").textContent = r.domain;
@@ -133,7 +133,7 @@ $("form").addEventListener("submit", async (event) => {
   }
 });
 
-// Une réponse tardive ne doit pas s'afficher sous un autre domaine.
+// A late answer must not show up under another domain.
 async function forCurrent(call, done, failed) {
   const mine = checked;
   try {
@@ -228,7 +228,7 @@ $("keys-form").addEventListener("submit", async (event) => {
       return;
     }
     $("keys").close();
-    // Relance la vérification affichée : le résultat des nouvelles clés se voit tout de suite.
+    // Runs the check on screen again: the result of the new keys shows right away.
     if (checked.input) {
       $("input").value = checked.input;
       $("form").requestSubmit();

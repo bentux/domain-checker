@@ -7,8 +7,8 @@ import (
 	"time"
 )
 
-// Text porte la même phrase dans les deux langues : l'interface choisit, et peut changer sans relancer la vérification.
-// C'est aussi une erreur, pour les messages destinés à l'utilisateur.
+// Text holds the same sentence in both languages: the interface picks one, and can switch without a new check.
+// It is also an error, for messages meant for the user.
 type Text struct {
 	FR string `json:"fr"`
 	EN string `json:"en"`
@@ -18,10 +18,10 @@ func (t Text) Error() string { return t.EN }
 
 func (t Text) plus(o Text) Text { return Text{t.FR + o.FR, t.EN + o.EN} }
 
-// same sert aux noms propres, identiques dans les deux langues.
+// same is for proper names, identical in both languages.
 func same(s string) Text { return Text{s, s} }
 
-// tr remplit deux phrases avec les mêmes valeurs. Une valeur de type Text est prise dans la langue de la phrase.
+// tr fills two sentences with the same values. A value of type Text is taken in the language of the sentence.
 func tr(fr, en string, args ...any) Text {
 	fill := func(format string, pick func(Text) string) string {
 		vals := make([]any, len(args))
@@ -36,7 +36,7 @@ func tr(fr, en string, args ...any) Text {
 	return Text{fill(fr, func(t Text) string { return t.FR }), fill(en, func(t Text) string { return t.EN })}
 }
 
-// textOf rend le message d'une erreur, ou un texte vide s'il n'y en a pas.
+// textOf returns the message of an error, or an empty text if there is none.
 func textOf(err error) Text {
 	if err == nil {
 		return Text{}
@@ -47,7 +47,7 @@ func textOf(err error) Text {
 	return same(err.Error())
 }
 
-// join écrit « a, b et c ».
+// join writes "a, b and c".
 func join(s []string) Text {
 	if len(s) < 2 {
 		return same(strings.Join(s, ""))

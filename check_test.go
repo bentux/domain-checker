@@ -43,12 +43,12 @@ func TestParseTarget(t *testing.T) {
 	} {
 		got, err := parseTarget(in)
 		if err != nil || got != want {
-			t.Errorf("%q : %+v, %v ; attendu %+v", in, got, err, want)
+			t.Errorf("%q: %+v, %v ; want %+v", in, got, err, want)
 		}
 	}
 	for _, in := range []string{"", "localhost", "192.168.1.1", "http://[::1]/", "co.uk", "a..fr", "javascript:alert(1)", "exemple .fr", strings.Repeat("a", 64) + ".fr", "ex\nemple.fr"} {
 		if got, err := parseTarget(in); err == nil || textOf(err).FR == textOf(err).EN {
-			t.Errorf("%q accepté : %+v", in, got)
+			t.Errorf("%q accepted: %+v", in, got)
 		}
 	}
 }
@@ -75,7 +75,7 @@ func TestImitation(t *testing.T) {
 			}
 		}
 		if got != want {
-			t.Errorf("%s : %q, attendu %q", in, got, want)
+			t.Errorf("%s: %q, want %q", in, got, want)
 		}
 	}
 }
@@ -84,12 +84,12 @@ func TestIsPublic(t *testing.T) {
 	for ip, want := range map[string]bool{"1.1.1.1": true, "2606:4700::1": true, "127.0.0.1": false, "10.0.0.1": false, "192.168.0.1": false,
 		"169.254.169.254": false, "100.64.0.1": false, "0.0.0.0": false, "::1": false, "fe80::1": false, "fd00::1": false, "::ffff:127.0.0.1": false, "64:ff9b::7f00:1": false} {
 		if got := isPublic(netip.MustParseAddr(ip)); got != want {
-			t.Errorf("%s : %v", ip, got)
+			t.Errorf("%s: %v", ip, got)
 		}
 	}
 }
 
-// good : un domaine ancien, sain et complet ; chaque cas en modifie un aspect.
+// good: an old, healthy and complete domain; each case changes one aspect of it.
 func good(host string) Facts {
 	tg, err := parseTarget(host)
 	if err != nil {
@@ -113,53 +113,53 @@ func TestVerdict(t *testing.T) {
 		host, want string
 		change     func(*Facts)
 	}{
-		"sain":                 {"exemple.fr", "safe", func(f *Facts) {}},
-		"bloqué":               {"exemple.fr", "danger", func(f *Facts) { f.Filters[0].Blocked = true }},
-		"récent":               {"exemple.fr", "caution", young},
-		"imitation récente":    {"paypal-client.fr", "danger", young},
-		"imitation ancienne":   {"paypal-client.fr", "caution", func(f *Facts) {}},
-		"caractères trompeurs": {"paypa1.com", "caution", func(f *Facts) {}},
-		"homonyme ancien":      {"paypal.be", "safe", func(f *Facts) {}},
-		"mot courant ancien":   {"orange-county.com", "safe", func(f *Facts) {}},
-		"mot courant récent":   {"orange-county.com", "caution", young},
-		"filtres muets":        {"exemple.fr", "caution", func(f *Facts) { f.Filters[0].Answered = false; f.Filters[1].Answered = false }},
-		"clé refusée": {"exemple.fr", "safe", func(f *Facts) {
+		"healthy":              {"exemple.fr", "safe", func(f *Facts) {}},
+		"blocked":              {"exemple.fr", "danger", func(f *Facts) { f.Filters[0].Blocked = true }},
+		"recent":               {"exemple.fr", "caution", young},
+		"recent imitation":     {"paypal-client.fr", "danger", young},
+		"old imitation":        {"paypal-client.fr", "caution", func(f *Facts) {}},
+		"deceptive characters": {"paypa1.com", "caution", func(f *Facts) {}},
+		"old namesake":         {"paypal.be", "safe", func(f *Facts) {}},
+		"old everyday word":    {"orange-county.com", "safe", func(f *Facts) {}},
+		"recent everyday word": {"orange-county.com", "caution", young},
+		"silent filters":       {"exemple.fr", "caution", func(f *Facts) { f.Filters[0].Answered = false; f.Filters[1].Answered = false }},
+		"rejected key": {"exemple.fr", "safe", func(f *Facts) {
 			f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", Refused: tr("Clé refusée par le service", "Key rejected by the service")})
 		}},
-		"signalé autrefois": {"exemple.fr", "caution", func(f *Facts) {
+		"reported in the past": {"exemple.fr", "caution", func(f *Facts) {
 			f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", Answered: true, Past: true})
 		}},
-		"hébergeur connu":          {"exemple.fr", "safe", func(f *Facts) { f.Hosting = &Hosting{"Cloudflare, Inc.", tr("États-Unis", "United States")} }},
-		"un filtre muet":           {"exemple.fr", "safe", func(f *Facts) { f.Filters[0].Answered = false }},
-		"registre en panne":        {"exemple.fr", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errors.New("panne") }},
-		"registre muet par choix":  {"exemple.de", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errNoRDAP }},
-		"hors ligne":               {"exemple.fr", "failed", func(f *Facts) { f.A, f.AAAA = nil, nil }},
-		"inexistant":               {"exemple.fr", "absent", nx},
-		"DNS cassé":                {"exemple.fr", "caution", func(f *Facts) { f.A = &dnsAnswer{rcode: dnsmessage.RCodeServerFailure} }},
-		"adresse privée":           {"exemple.fr", "caution", func(f *Facts) { f.A.addrs[0] = netip.MustParseAddr("192.168.1.1") }},
-		"plateforme partagée":      {"moi.github.io", "caution", func(f *Facts) { f.Reg = nil }},
-		"officiel sans registre":   {"github.io", "safe", func(f *Facts) { f.Reg, f.RegErr = nil, errNoRDAP }},
-		"absent du registre":       {"exemple.fr", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errNotFound }},
-		"horloge fausse":           {"exemple.fr", "caution", func(f *Facts) { f.Reg.Created = f.Now.AddDate(1, 0, 0) }},
-		"sans HTTPS":               {"exemple.fr", "caution", func(f *Facts) { f.Cert, f.CertErr = nil, errors.New("refus") }},
-		"page Google":              {"sites.google.com", "caution", func(f *Facts) { f.Reg = nil }},
-		"hébergement OVH":          {"evil.cluster1.hosting.ovh.net", "caution", func(f *Facts) { f.Reg = nil }},
-		"marque courante, 13 mois": {"amazon-securite.com", "caution", func(f *Facts) { f.Reg.Created = f.Now.AddDate(0, -13, 0) }},
-		"leurre 0.0.0.0":           {"exemple.fr", "caution", func(f *Facts) { f.A.addrs = append(f.A.addrs, netip.IPv4Unspecified()) }},
-		"alphabet unique":          {"пример.com", "safe", func(f *Facts) {}},
-		"suspendu":                 {"exemple.fr", "caution", func(f *Facts) { f.Reg.Status = []string{"server hold"} }},
+		"known host":                {"exemple.fr", "safe", func(f *Facts) { f.Hosting = &Hosting{"Cloudflare, Inc.", tr("États-Unis", "United States")} }},
+		"one silent filter":         {"exemple.fr", "safe", func(f *Facts) { f.Filters[0].Answered = false }},
+		"registry outage":           {"exemple.fr", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errors.New("outage") }},
+		"registry without data":     {"exemple.de", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errNoRDAP }},
+		"offline":                   {"exemple.fr", "failed", func(f *Facts) { f.A, f.AAAA = nil, nil }},
+		"nonexistent":               {"exemple.fr", "absent", nx},
+		"broken DNS":                {"exemple.fr", "caution", func(f *Facts) { f.A = &dnsAnswer{rcode: dnsmessage.RCodeServerFailure} }},
+		"private address":           {"exemple.fr", "caution", func(f *Facts) { f.A.addrs[0] = netip.MustParseAddr("192.168.1.1") }},
+		"shared platform":           {"moi.github.io", "caution", func(f *Facts) { f.Reg = nil }},
+		"official without registry": {"github.io", "safe", func(f *Facts) { f.Reg, f.RegErr = nil, errNoRDAP }},
+		"missing from the registry": {"exemple.fr", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errNotFound }},
+		"wrong clock":               {"exemple.fr", "caution", func(f *Facts) { f.Reg.Created = f.Now.AddDate(1, 0, 0) }},
+		"no HTTPS":                  {"exemple.fr", "caution", func(f *Facts) { f.Cert, f.CertErr = nil, errors.New("refused") }},
+		"Google page":               {"sites.google.com", "caution", func(f *Facts) { f.Reg = nil }},
+		"OVH hosting":               {"evil.cluster1.hosting.ovh.net", "caution", func(f *Facts) { f.Reg = nil }},
+		"everyday brand, 13 months": {"amazon-securite.com", "caution", func(f *Facts) { f.Reg.Created = f.Now.AddDate(0, -13, 0) }},
+		"decoy 0.0.0.0":             {"exemple.fr", "caution", func(f *Facts) { f.A.addrs = append(f.A.addrs, netip.IPv4Unspecified()) }},
+		"single alphabet":           {"пример.com", "safe", func(f *Facts) {}},
+		"suspended":                 {"exemple.fr", "caution", func(f *Facts) { f.Reg.Status = []string{"server hold"} }},
 	} {
 		f := good(c.host)
 		c.change(&f)
 		if r := judge(f); r.Verdict != c.want {
-			t.Errorf("%s : %s (%s), attendu %s", name, r.Verdict, r.Summary.FR, c.want)
+			t.Errorf("%s: %s (%s), want %s", name, r.Verdict, r.Summary.FR, c.want)
 		} else {
 			bilingual(t, name, append(r.Findings, r.Lists...), r.Headline, r.Summary)
 		}
 	}
 }
 
-// Fait passer un vrai message DNS et un vrai JSON RDAP par toute la chaîne, sans Internet.
+// Sends a real DNS message and real RDAP JSON through the whole chain, offline.
 func TestCheckEndToEnd(t *testing.T) {
 	mux := http.NewServeMux()
 	dns := func(block string) http.HandlerFunc {
@@ -198,7 +198,7 @@ func TestCheckEndToEnd(t *testing.T) {
 	var calls atomic.Int32
 	mux.HandleFunc("/flaky", func(w http.ResponseWriter, r *http.Request) {
 		if calls.Add(1)%2 == 1 {
-			http.Error(w, "panne", 503)
+			http.Error(w, "outage", 503)
 			return
 		}
 		dns("zero")(w, r)
@@ -210,35 +210,35 @@ func TestCheckEndToEnd(t *testing.T) {
 	})
 	mux.HandleFunc("/rdap/domain/", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.WriteString(w, `{"events":[{"eventAction":"registration","eventDate":"2001-02-01T00:00:00Z"}],"status":["active"],
-			"entities":[{"roles":["registrar"],"vcardArray":["vcard",[["version",{},"text","4.0"],["fn",{},"text","Bureau Test"]]]}]}`)
+			"entities":[{"roles":["registrar"],"vcardArray":["vcard",[["version",{},"text","4.0"],["fn",{},"text","Test Registrar"]]]}]}`)
 	})
 	c := newChecker()
 	c.client.Transport = srv.Client().Transport
 	c.keys = func() (Keys, error) { return Keys{}, nil }
-	c.resolvers = []string{srv.URL + "/absent", srv.URL + "/dns"} // le premier tombe en panne : secours
+	c.resolvers = []string{srv.URL + "/absent", srv.URL + "/dns"} // the first one fails: fallback
 	c.bootstrap = srv.URL + "/boot"
 	c.dialCert = func(context.Context, string, netip.Addr) (*x509.Certificate, error) {
 		return &x509.Certificate{NotAfter: time.Now().Add(day)}, nil
 	}
 	for _, f := range []string{"/zero", "/flaky"} {
-		c.filters = []filter{{"Filtre", srv.URL + f}}
+		c.filters = []filter{{"Filter", srv.URL + f}}
 		if r := c.Check(context.Background(), "evil.com"); r.Verdict != "danger" {
-			t.Errorf("%s : %s", f, r.Verdict)
+			t.Errorf("%s: %s", f, r.Verdict)
 		}
 		r := c.Check(context.Background(), "gentil.com")
 		out, _ := json.Marshal(r)
-		if r.Verdict != "safe" || !strings.Contains(string(out), "1er février 2001 chez Bureau Test") || !strings.Contains(string(out), "Registered on 1 February 2001 with Bureau Test") {
-			t.Errorf("%s : %s", f, out)
+		if r.Verdict != "safe" || !strings.Contains(string(out), "1er février 2001 chez Test Registrar") || !strings.Contains(string(out), "Registered on 1 February 2001 with Test Registrar") {
+			t.Errorf("%s: %s", f, out)
 		}
 		for _, want := range []Record{{"TXT", "v=spf1 <b>·"}, {"CAA", "issue ca.test"}} {
 			if !contains(r.Records, want) {
-				t.Errorf("enregistrement absent : %v dans %v", want, r.Records)
+				t.Errorf("missing record: %v in %v", want, r.Records)
 			}
 		}
 	}
-	c.filters = []filter{{"Filtre", srv.URL + "/refused"}}
+	c.filters = []filter{{"Filter", srv.URL + "/refused"}}
 	if r := c.Check(context.Background(), "gentil.com"); r.Verdict != "caution" || !strings.Contains(r.Lists[0].Detail.FR, "refuse la requête") {
-		t.Errorf("refus : %s %+v", r.Verdict, r.Lists)
+		t.Errorf("refusal: %s %+v", r.Verdict, r.Lists)
 	}
 }
 
@@ -262,13 +262,13 @@ func TestBlocked(t *testing.T) {
 		neutral, filtered *dnsAnswer
 		want              bool
 	}{
-		"normal": {ans(real), ans(real), false}, "Cloudflare": {ans(real), ans(zero), true}, "leurre": {ans(real, zero), ans(zero), true},
-		"0.0.0.0 d'origine": {ans(zero), ans(zero), false}, "muet": {ans(real), nil, false},
-		"DNS4EU":        {ans(real), ans(dns4euWarning), true},
-		"cache négatif": {ans(real), &dnsAnswer{rcode: dnsmessage.RCodeNameError}, false},
+		"normal": {ans(real), ans(real), false}, "Cloudflare": {ans(real), ans(zero), true}, "decoy": {ans(real, zero), ans(zero), true},
+		"original 0.0.0.0": {ans(zero), ans(zero), false}, "silent": {ans(real), nil, false},
+		"DNS4EU":         {ans(real), ans(dns4euWarning), true},
+		"negative cache": {ans(real), &dnsAnswer{rcode: dnsmessage.RCodeNameError}, false},
 	} {
 		if blocked(c.neutral, c.filtered) != c.want {
-			t.Errorf("%s : attendu %v", name, c.want)
+			t.Errorf("%s: want %v", name, c.want)
 		}
 	}
 }
@@ -279,7 +279,7 @@ func FuzzParseTarget(f *testing.F) {
 		if tg, err := parseTarget(s); err == nil {
 			findImitation(tg)
 			if !strings.HasSuffix(tg.Host, tg.Domain) {
-				t.Errorf("%q : %+v", s, tg)
+				t.Errorf("%q: %+v", s, tg)
 			}
 		}
 	})
@@ -289,10 +289,10 @@ func FuzzParseDNS(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) { _, _ = parseDNS(b) })
 }
 
-// LIVE=domaine1,domaine2 go test -run TestLive -v : interroge les vrais services. PAGES=1 ouvre aussi les pages.
+// LIVE=domain1,domain2 go test -run TestLive -v: queries the real services. PAGES=1 opens the pages too.
 func TestLive(t *testing.T) {
 	if os.Getenv("LIVE") == "" {
-		t.Skip("LIVE non défini")
+		t.Skip("LIVE is not set")
 	}
 	for _, d := range strings.Split(os.Getenv("LIVE"), ",") {
 		out, _ := json.MarshalIndent(newChecker().Check(context.Background(), d), "", " ")
@@ -304,7 +304,7 @@ func TestLive(t *testing.T) {
 			subs := c.Subdomains(context.Background(), d)
 			subs.Names = subs.Names[:min(3, len(subs.Names))]
 			out, _ = json.MarshalIndent(subs, "", " ")
-			t.Logf("sous-domaines\n%s", out)
+			t.Logf("subdomains\n%s", out)
 		}
 	}
 }

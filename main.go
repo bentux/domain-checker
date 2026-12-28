@@ -1,4 +1,4 @@
-// Domain checker vérifie si un nom de domaine semble légitime. Voir docs/CODE.md.
+// Domain checker tells whether a domain name looks legitimate. See docs/CODE.md.
 package main
 
 import (
@@ -15,23 +15,23 @@ import (
 //go:embed frontend
 var frontend embed.FS
 
-// App expose une seule fonction à l'interface.
+// App holds the functions exposed to the interface.
 type App struct {
 	ctx     context.Context
 	checker *Checker
 }
 
-// Check est appelée par app.js sous le nom window.go.main.App.Check.
+// Check is called by app.js as window.go.main.App.Check.
 func (a *App) Check(input string) Report { return a.checker.Check(a.ctx, input) }
 
-// Follow et Subdomains contactent des services de plus : l'interface ne les appelle qu'à la demande.
+// Follow and Subdomains contact extra services: the interface only calls them on request.
 func (a *App) Follow(input string) Trail { return a.checker.Follow(a.ctx, input) }
 
 func (a *App) Subdomains(input string) SubdomainReport { return a.checker.Subdomains(a.ctx, input) }
 
 func (a *App) LoadKeys() (Keys, error) { return loadKeys() }
 
-// SaveKeys rend un texte vide si les clés sont enregistrées, sinon le motif.
+// SaveKeys returns an empty text if the keys are saved, otherwise the reason.
 func (a *App) SaveKeys(k Keys) Text { return textOf(saveKeys(k)) }
 
 func main() {

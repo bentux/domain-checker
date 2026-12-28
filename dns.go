@@ -15,21 +15,21 @@ import (
 
 const typeCAA dnsmessage.Type = 257
 
-// Record est un enregistrement DNS tel qu'il est affiché.
+// Record is a DNS record as displayed.
 type Record struct {
 	Type  string `json:"type"`
 	Value string `json:"value"`
 }
 
-// dnsAnswer est une réponse DNS décodée.
+// dnsAnswer is a decoded DNS answer.
 type dnsAnswer struct {
 	rcode   dnsmessage.RCode
-	secure  bool // validé par DNSSEC
+	secure  bool // validated by DNSSEC
 	addrs   []netip.Addr
 	records []Record
 }
 
-// values rend les valeurs d'un type donné. Accepte un récepteur nil.
+// values returns the values of a given type. Accepts a nil receiver.
 func (a *dnsAnswer) values(typ string) (out []string) {
 	if a == nil {
 		return nil
@@ -42,7 +42,7 @@ func (a *dnsAnswer) values(typ string) (out []string) {
 	return out
 }
 
-// queryDoH pose une question DNS par HTTPS (RFC 8484).
+// queryDoH asks a DNS question over HTTPS (RFC 8484).
 func queryDoH(ctx context.Context, client *http.Client, endpoint, name string, typ dnsmessage.Type) (*dnsAnswer, error) {
 	qname, err := dnsmessage.NewName(name + ".")
 	if err != nil {
@@ -77,7 +77,7 @@ func queryDoH(ctx context.Context, client *http.Client, endpoint, name string, t
 	return parseDNS(body)
 }
 
-// parseDNS décode une réponse DNS brute, considérée comme non fiable.
+// parseDNS decodes a raw DNS answer, treated as untrusted.
 func parseDNS(body []byte) (*dnsAnswer, error) {
 	var m dnsmessage.Message
 	if err := m.Unpack(body); err != nil {
@@ -115,7 +115,7 @@ func parseDNS(body []byte) (*dnsAnswer, error) {
 	return a, nil
 }
 
-// parseCAA décode un enregistrement CAA (RFC 8659) : drapeau, longueur, étiquette, valeur.
+// parseCAA decodes a CAA record (RFC 8659): flag, length, tag, value.
 func parseCAA(d []byte) (string, bool) {
 	if len(d) < 2 || len(d) < 2+int(d[1]) {
 		return "", false
@@ -126,7 +126,7 @@ func parseCAA(d []byte) (string, bool) {
 
 func trimDot(n dnsmessage.Name) string { return strings.TrimSuffix(n.String(), ".") }
 
-// printable neutralise les caractères de contrôle et d'inversion de texte venant du DNS ou du registre.
+// printable neutralizes control and text-reversal characters coming from DNS or the registry.
 func printable(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {
@@ -149,7 +149,7 @@ var reservedNets = func() (out []netip.Prefix) {
 	return out
 }()
 
-// isPublic empêche un domaine piégé de nous faire contacter le réseau local.
+// isPublic prevents a rigged domain from making us contact the local network.
 func isPublic(ip netip.Addr) bool {
 	ip = ip.Unmap()
 	if !ip.IsGlobalUnicast() || ip.IsPrivate() {

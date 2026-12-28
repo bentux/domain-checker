@@ -10,22 +10,22 @@ import (
 	"golang.org/x/net/publicsuffix"
 )
 
-// Target décrit le nom saisi. Tous les noms sont en ASCII (punycode).
+// Target describes the name entered. All names are in ASCII (punycode).
 type Target struct {
-	Host   string // nom complet, ex. www.exemple.fr
-	Domain string // partie que quelqu'un a réellement réservée, ex. exemple.fr
-	Shared string // plateforme où n'importe qui publie, ex. github.io, sinon vide
+	Host   string // full name, e.g. www.example.com
+	Domain string // part that someone actually registered, e.g. example.com
+	Shared string // platform where anyone can publish, e.g. github.io, otherwise empty
 }
 
 var (
 	scheme = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9+.-]*://`)
-	// Règles proches de celles des navigateurs : « _ » et « --- » sont acceptés.
+	// Rules close to those of browsers: "_" and "---" are accepted.
 	toASCII  = idna.New(idna.MapForLookup(), idna.BidiRule(), idna.StrictDomainName(false), idna.CheckHyphens(false))
 	hostname = regexp.MustCompile(`^[a-z0-9_-]{1,63}(\.[a-z0-9_-]{1,63})+$`)
 )
 
-// platforms : plateformes absentes de la liste publique des suffixes, avec leurs sous-domaines officiels.
-// shortcut: liste courte tenue à la main, à compléter quand un raccourcisseur ou un hébergeur manque.
+// platforms: platforms missing from the public suffix list, with their official subdomains.
+// shortcut: short list kept by hand, add to it when a link shortener or a host is missing.
 var platforms = func() map[string]string {
 	m := map[string]string{"free.fr": " mobile portail webmail zimbra imp subscribe assistance adsl fibre pro signup boutique "}
 	for _, d := range strings.Fields(`bit.ly tinyurl.com t.co cutt.ly is.gd rb.gy ow.ly shorturl.at goo.gl lnkd.in linktr.ee t.me we.tl
@@ -39,17 +39,17 @@ var platforms = func() map[string]string {
 
 var errInput = tr("Saisissez un nom de domaine, par exemple exemple.fr", "Enter a domain name, for example example.com")
 
-// cleanURL lit la saisie comme le ferait un navigateur, en http(s) et sans identifiants.
+// cleanURL reads the input the way a browser would, as http(s) and without credentials.
 func cleanURL(input string) (*url.URL, error) {
 	s := strings.TrimSpace(input)
 	if s == "" || len(s) > 4096 {
 		return nil, errInput
 	}
-	// Formes « désarmées » des alertes de sécurité.
+	// "Defanged" forms used in security alerts.
 	s = strings.NewReplacer("[.]", ".", "(.)", ".").Replace(s)
 	prefix := scheme.FindString(s)
 	s = strings.TrimLeft(s[len(prefix):], `/\`)
-	// Les navigateurs lisent « \ » comme « / » avant les paramètres.
+	// Browsers read "\" as "/" before the parameters.
 	if i := strings.IndexAny(s, "?#"); i >= 0 {
 		s = strings.ReplaceAll(s[:i], `\`, "/") + s[i:]
 	} else {
@@ -67,7 +67,7 @@ func cleanURL(input string) (*url.URL, error) {
 	return u, nil
 }
 
-// parseTarget extrait le nom d'hôte de la saisie, puis isole le domaine réservé.
+// parseTarget extracts the host name from the input, then isolates the registered domain.
 func parseTarget(input string) (Target, error) {
 	u, err := cleanURL(input)
 	if err != nil {
@@ -94,7 +94,7 @@ func parseTarget(input string) (Target, error) {
 			}
 			return Target{Host: host, Domain: d, Shared: suffix}, nil
 		}
-		// La plateforme elle-même (github.io) : on remonte jusqu'au domaine réservé.
+		// The platform itself (github.io): go up to the registered domain.
 		for !icann && strings.Contains(suffix, ".") {
 			_, parent, _ := strings.Cut(suffix, ".")
 			suffix, icann = publicsuffix.PublicSuffix(parent)
@@ -107,11 +107,11 @@ func parseTarget(input string) (Target, error) {
 	return Target{Host: host, Domain: rest[strings.LastIndex(rest, ".")+1:] + "." + suffix}, nil
 }
 
-// onPlatform reconnaît les plateformes de la liste platforms.
+// onPlatform recognizes the platforms of the platforms list.
 func onPlatform(host string) (Target, bool) {
 	for p, official := range platforms {
 		if host == p {
-			// free.fr et wordpress.com hébergent leurs auteurs en sous-domaine : l'accueil est officiel.
+			// free.fr and wordpress.com host their authors on subdomains: the home page is official.
 			if official != "" || p == "wordpress.com" || p == "weebly.com" || p == "typeform.com" {
 				return Target{}, false
 			}
@@ -128,7 +128,7 @@ func onPlatform(host string) (Target, bool) {
 	return Target{}, false
 }
 
-// toUnicode rend la forme lisible d'un nom en punycode.
+// toUnicode returns the readable form of a punycode name.
 func toUnicode(name string) string {
 	u, err := idna.Display.ToUnicode(name)
 	if err != nil {

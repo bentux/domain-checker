@@ -1,5 +1,5 @@
 #!/bin/sh
-# Produit DomainChecker.exe. Prérequis : Go, et go install github.com/tc-hib/go-winres@v0.3.3
+# Builds DomainChecker.exe. Requires Go, and go install github.com/tc-hib/go-winres@v0.3.3
 set -e
 cd "$(dirname "$0")"
 go-winres make --arch amd64

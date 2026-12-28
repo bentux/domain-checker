@@ -16,20 +16,20 @@ import (
 
 const maxHops = 10
 
-// Trail est le chemin suivi par un lien.
+// Trail is the path taken by a link.
 type Trail struct {
 	Error Text     `json:"error"`
-	Steps []string `json:"steps"` // adresses traversées, la dernière est la destination
-	Moved bool     `json:"moved"` // la destination est sur un autre domaine
+	Steps []string `json:"steps"` // addresses crossed, the last one is the destination
+	Moved bool     `json:"moved"` // the destination is on another domain
 
-	Findings []Finding `json:"findings"` // analyse de la page d'arrivée
-	Verdict  string    `json:"verdict"`  // danger ou caution si la page aggrave le résultat, sinon vide
+	Findings []Finding `json:"findings"` // analysis of the final page
+	Verdict  string    `json:"verdict"`  // danger or caution if the page makes the result worse, otherwise empty
 	Headline Text      `json:"headline"`
 	Summary  Text      `json:"summary"`
 }
 
-// Follow ouvre le lien et suit ses redirections, puis analyse la page d'arrivée sans exécuter son code.
-// Appelée seulement à la demande : l'expéditeur du lien peut voir qu'il a été ouvert.
+// Follow opens the link and follows its redirects, then analyzes the final page without running its code.
+// Only called on request: the sender of the link may see that it was opened.
 func (c *Checker) Follow(ctx context.Context, input string) Trail {
 	t, err := parseTarget(input)
 	if err != nil {
@@ -42,7 +42,7 @@ func (c *Checker) Follow(ctx context.Context, input string) Trail {
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
 
-	jar, _ := cookiejar.New(nil) // certains sites redirigent en boucle sans cookie
+	jar, _ := cookiejar.New(nil) // some sites redirect in a loop without cookies
 	transport := &http.Transport{DialContext: c.dial, TLSHandshakeTimeout: 8 * time.Second, ResponseHeaderTimeout: 10 * time.Second, MaxResponseHeaderBytes: 1 << 18}
 	defer transport.CloseIdleConnections()
 	client := &http.Client{Transport: transport, Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
@@ -60,7 +60,7 @@ func (c *Checker) Follow(ctx context.Context, input string) Trail {
 			page = &p
 			break
 		}
-		// Une page piégée peut demander un secret, puis renvoyer vers le vrai site.
+		// A trap page may ask for a secret, then send the visitor on to the real site.
 		if p.asksSecret() {
 			if here, err := parseTarget(u.String()); err == nil {
 				r.Findings = append(r.Findings, judgePage(p, u, here)...)
@@ -94,7 +94,7 @@ func (c *Checker) Follow(ctx context.Context, input string) Trail {
 	if page != nil {
 		r.Findings = append(r.Findings, judgePage(*page, u, end)...)
 	}
-	// Le même arbitrage que pour le domaine, gardé seulement s'il aggrave le résultat.
+	// Same ruling as for the domain, kept only if it makes the result worse.
 	rep := Report{Findings: r.Findings}
 	if conclude(&rep, false, false); rep.Verdict != "safe" {
 		r.Verdict, r.Headline, r.Summary = rep.Verdict, rep.Headline, rep.Summary
@@ -102,13 +102,13 @@ func (c *Checker) Follow(ctx context.Context, input string) Trail {
 	return r
 }
 
-// nextHop rend l'adresse suivante, ou nil et la page si elle ne redirige pas.
+// nextHop returns the next address, or nil and the page if it does not redirect.
 func nextHop(ctx context.Context, client *http.Client, u *url.URL) (*url.URL, Page, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
 		return nil, Page{}, err
 	}
-	// Un navigateur courant : des pages piégées cachent leur destination aux robots.
+	// A common browser: trap pages hide their destination from bots.
 	req.Header.Set("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36")
 	req.Header.Set("Accept", "text/html,*/*;q=0.8")
 	req.Header.Set("Accept-Language", "fr-FR,fr;q=0.9,en;q=0.5")
@@ -129,14 +129,14 @@ func nextHop(ctx context.Context, client *http.Client, u *url.URL) (*url.URL, Pa
 		if err != nil {
 			return nil, p, err
 		}
-		if next.String() != u.String() { // une page qui se recharge elle-même n'est pas une étape
+		if next.String() != u.String() { // a page that reloads itself is not a step
 			return next, p, nil
 		}
 	}
 	return nil, p, nil
 }
 
-// dialPublic résout le nom par DNS chiffré et refuse le réseau local, à chaque connexion.
+// dialPublic resolves the name over encrypted DNS and refuses the local network, on every connection.
 func (c *Checker) dialPublic(ctx context.Context, network, addr string) (net.Conn, error) {
 	host, port, err := net.SplitHostPort(addr)
 	if err != nil {
@@ -157,7 +157,7 @@ func (c *Checker) dialPublic(ctx context.Context, network, addr string) (net.Con
 		}
 	}
 	d := net.Dialer{Timeout: 6 * time.Second}
-	last := errors.New("aucune adresse publique")
+	last := errors.New("no public address")
 	for _, ip := range ips[:min(len(ips), 4)] {
 		if !isPublic(ip) {
 			continue

@@ -12,18 +12,18 @@ import (
 )
 
 var (
-	errNoRDAP   = errors.New("ce registre ne publie pas ses données")
-	errNotFound = errors.New("domaine absent du registre")
+	errNoRDAP   = errors.New("this registry does not publish its data")
+	errNotFound = errors.New("domain missing from the registry")
 )
 
-// Registration est la fiche du domaine au registre. Une date absente vaut zéro.
+// Registration is the domain's entry at the registry. A missing date is the zero time.
 type Registration struct {
 	Created, Expires time.Time
 	Registrar        string
 	Status           []string
 }
 
-// getJSON lit un document JSON de 2 Mo au plus ; un 404 devient errNotFound.
+// getJSON reads a JSON document of 2 MB at most; a 404 becomes errNotFound.
 func getJSON(ctx context.Context, client *http.Client, url string, dst any) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
@@ -39,18 +39,18 @@ func getJSON(ctx context.Context, client *http.Client, url string, dst any) erro
 		return errNotFound
 	}
 	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("registre : HTTP %d", resp.StatusCode)
+		return fmt.Errorf("registry: HTTP %d", resp.StatusCode)
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(dst)
 }
 
-// lookupRDAP trouve le registre officiel de l'extension via l'IANA, puis l'interroge.
+// lookupRDAP finds the official registry of the extension through IANA, then queries it.
 func lookupRDAP(ctx context.Context, client *http.Client, bootstrap, domain string) (*Registration, error) {
 	var boot struct {
 		Services [][][]string `json:"services"`
 	}
 	if err := getJSON(ctx, client, bootstrap, &boot); err != nil {
-		return nil, fmt.Errorf("liste des registres indisponible : %v", err)
+		return nil, fmt.Errorf("registry list unavailable: %v", err)
 	}
 	tld := domain[strings.LastIndex(domain, ".")+1:]
 	base := ""
@@ -108,7 +108,7 @@ func lookupRDAP(ctx context.Context, client *http.Client, bootstrap, domain stri
 	return reg, nil
 }
 
-// vcardName lit le nom dans ["vcard", [["fn", {}, "text", "Nom"], …]].
+// vcardName reads the name in ["vcard", [["fn", {}, "text", "Name"], …]].
 func vcardName(v []any) string {
 	if len(v) < 2 {
 		return ""

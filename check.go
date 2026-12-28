@@ -16,10 +16,10 @@ import (
 	"golang.org/x/net/dns/dnsmessage"
 )
 
-// filter est un DNS de sécurité qui refuse de répondre pour les domaines malveillants.
+// filter is a security DNS that refuses to answer for malicious domains.
 type filter struct{ name, url string }
 
-// Checker porte les services interrogés ; les tests les remplacent par des serveurs locaux.
+// Checker holds the services queried; the tests replace them with local servers.
 type Checker struct {
 	client    *http.Client
 	resolvers []string
@@ -33,14 +33,14 @@ type Checker struct {
 	dialCert func(ctx context.Context, host string, ip netip.Addr) (*x509.Certificate, error)
 }
 
-// newChecker configure les services réels, tous en HTTPS et sans clé.
+// newChecker sets up the real services, all over HTTPS and without a key.
 func newChecker() *Checker {
 	c := &Checker{
 		client: &http.Client{
 			Timeout: 10 * time.Second,
 			CheckRedirect: func(req *http.Request, via []*http.Request) error {
 				if req.URL.Scheme != "https" || len(via) > 4 {
-					return errors.New("redirection refusée")
+					return errors.New("redirect refused")
 				}
 				return nil
 			},
@@ -64,7 +64,7 @@ func newChecker() *Checker {
 	return c
 }
 
-// Facts regroupe les observations brutes ; judge en tire le verdict. nil = pas de réponse.
+// Facts gathers the raw observations; judge draws the verdict from them. nil = no answer.
 type Facts struct {
 	Target                           Target
 	Now                              time.Time
@@ -79,19 +79,19 @@ type Facts struct {
 	CertTried                        bool
 }
 
-// FilterResult est l'avis d'un filtre. Answered faux signifie qu'on ne sait rien, pas que tout va bien.
+// FilterResult is the opinion of one filter. Answered false means that nothing is known, not that all is well.
 type FilterResult struct {
 	Name      string
 	Answered  bool
 	Blocked   bool
-	Past      bool // signalé, mais plus actif
-	Elsewhere bool // signalé sur un site ouvert à tous, sans lien établi avec l'adresse
-	NoKey     bool // pas consulté
-	Refused   Text // motif du refus de la clé
-	Why       Text // motif d'une absence de réponse, s'il est connu
+	Past      bool // reported, but no longer active
+	Elsewhere bool // reported on a site open to anyone, with no proven link to the address
+	NoKey     bool // not queried
+	Refused   Text // why the key was rejected
+	Why       Text // why there was no answer, if known
 }
 
-// resolve interroge les DNS neutres dans l'ordre et rend la première réponse, ou nil.
+// resolve queries the neutral DNS services in order and returns the first answer, or nil.
 func (c *Checker) resolve(ctx context.Context, name string, typ dnsmessage.Type) *dnsAnswer {
 	for _, r := range c.resolvers {
 		if a, err := queryDoH(ctx, c.client, r, name, typ); err == nil {
@@ -101,7 +101,7 @@ func (c *Checker) resolve(ctx context.Context, name string, typ dnsmessage.Type)
 	return nil
 }
 
-// askFilter interroge un filtre, deux fois s'il le faut : une coupure brève ne doit pas priver d'un avis.
+// askFilter queries a filter, twice if needed: a brief outage must not cost an opinion.
 func (c *Checker) askFilter(ctx context.Context, endpoint, host string) (a *dnsAnswer, why Text) {
 	for range 2 {
 		try, cancel := context.WithTimeout(ctx, 5*time.Second)
@@ -122,12 +122,12 @@ func (c *Checker) askFilter(ctx context.Context, endpoint, host string) (a *dnsA
 		} else {
 			why = tr("erreur DNS %d", "DNS error %d", int(a.rcode))
 		}
-		c.client.CloseIdleConnections() // le second essai ne doit pas reprendre une connexion morte
+		c.client.CloseIdleConnections() // the second try must not reuse a dead connection
 	}
 	return a, why
 }
 
-// gather lance toutes les requêtes en parallèle, puis lit le certificat une fois l'adresse connue.
+// gather runs all requests in parallel, then reads the certificate once the address is known.
 func (c *Checker) gather(ctx context.Context, t Target, link string) Facts {
 	f := Facts{Target: t, Now: time.Now(), Filters: make([]FilterResult, len(c.filters))}
 	filtered := make([]*dnsAnswer, len(c.filters))
@@ -183,27 +183,27 @@ func (f *Facts) addrs() (out []netip.Addr) {
 	return out
 }
 
-// answered : le filtre a donné une réponse exploitable (« existe » ou « n'existe pas »).
+// answered: the filter gave a usable answer ("exists" or "does not exist").
 func answered(a *dnsAnswer) bool {
 	return a != nil && (a.rcode == dnsmessage.RCodeSuccess || a.rcode == dnsmessage.RCodeNameError)
 }
 
-// Constatée sur malware.wicar.org le 28 décembre 2026, DNS4EU ne la documente pas.
+// Observed on malware.wicar.org on 28 December 2026, not documented by DNS4EU.
 var dns4euWarning = netip.MustParseAddr("51.15.69.11")
 
-// blocked compare la réponse d'un filtre à celle d'un DNS neutre.
-// Cloudflare et Control D répondent 0.0.0.0, DNS4EU l'adresse de sa page d'avertissement.
+// blocked compares a filter's answer with that of a neutral DNS.
+// Cloudflare and Control D answer 0.0.0.0, DNS4EU the address of its warning page.
 func blocked(neutral, filtered *dnsAnswer) bool {
 	if neutral == nil || neutral.rcode != dnsmessage.RCodeSuccess || filtered == nil {
 		return false
 	}
 	refusal := func(ip netip.Addr) bool { return ip == netip.IPv4Unspecified() || ip == dns4euWarning }
 	real := func(ip netip.Addr) bool { return !refusal(ip) }
-	// Un domaine qui publie lui-même 0.0.0.0, et rien d'autre, n'est pas bloqué pour autant.
+	// A domain that itself publishes 0.0.0.0, and nothing else, is not blocked for all that.
 	return slices.ContainsFunc(filtered.addrs, refusal) && (len(neutral.addrs) == 0 || slices.ContainsFunc(neutral.addrs, real))
 }
 
-// dialCert ouvre une connexion TLS vérifiée, lit le certificat et raccroche sans demander de page.
+// dialCert opens a verified TLS connection, reads the certificate and hangs up without requesting a page.
 func dialCert(ctx context.Context, host string, ip netip.Addr) (*x509.Certificate, error) {
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
@@ -216,7 +216,7 @@ func dialCert(ctx context.Context, host string, ip netip.Addr) (*x509.Certificat
 	return conn.(*tls.Conn).ConnectionState().PeerCertificates[0], nil
 }
 
-// Check est le point d'entrée : saisie brute, puis collecte, puis verdict, en 25 secondes au plus.
+// Check is the entry point: raw input, then collection, then verdict, in 25 seconds at most.
 func (c *Checker) Check(ctx context.Context, input string) Report {
 	t, err := parseTarget(input)
 	if err != nil {

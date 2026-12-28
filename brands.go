@@ -7,14 +7,14 @@ import (
 	"golang.org/x/text/unicode/norm"
 )
 
-// brand : le premier domaine donne le nom surveillé. common = mot courant, comparé à l'identique seulement.
+// brand: the first domain gives the watched name. common = everyday word, only compared exactly.
 type brand struct {
 	name, label string
 	domains     []string
 	common      bool
 }
 
-// shortcut: liste courte tenue à la main, à remplacer par une source externe si des marques manquent souvent.
+// shortcut: short list kept by hand, replace with an external source if brands are often missing.
 var brands = func() (out []brand) {
 	add := func(common bool, name string, domains ...string) {
 		label, _, _ := strings.Cut(domains[0], ".")
@@ -98,19 +98,19 @@ var brands = func() (out []brand) {
 	return out
 }()
 
-// Imitation : strong = même un domaine ancien reste suspect ; sinon il peut s'agir d'un homonyme.
+// Imitation: strong = even an old domain stays suspicious; otherwise it may be a namesake.
 type Imitation struct {
 	Brand, Official string
 	How             Text
 	Strong          bool
-	Weak            bool // la marque est aussi un mot courant
+	Weak            bool // the brand is also an everyday word
 }
 
 func (im *Imitation) text() Text {
 	return tr("Ressemble à %s : %s. L'adresse officielle est %s.", "Resembles %s: %s. The official address is %s.", im.Brand, im.How, im.Official)
 }
 
-// isOfficial dit si l'adresse appartient à une marque de la liste, et laquelle.
+// isOfficial tells whether the address belongs to a listed brand, and which one.
 func isOfficial(t Target) (string, bool) {
 	if t.Shared != "" {
 		return "", false
@@ -125,7 +125,7 @@ func isOfficial(t Target) (string, bool) {
 	return "", false
 }
 
-// findImitation cherche une marque imitée dans le domaine et ses sous-domaines ; nil si rien ne ressemble.
+// findImitation looks for an imitated brand in the domain and its subdomains; nil if nothing looks alike.
 func findImitation(t Target) *Imitation {
 	if _, ok := isOfficial(t); ok || t.Host == t.Shared {
 		return nil
@@ -133,7 +133,7 @@ func findImitation(t Target) *Imitation {
 	sub := "." + strings.TrimSuffix(t.Host, t.Domain)
 	for _, b := range brands {
 		for _, d := range b.domains {
-			// Une extension de marque (« .orange ») seule ne prouve rien.
+			// A brand's own extension (".orange") proves nothing by itself.
 			if strings.Contains(d, ".") && strings.Contains(sub, "."+d+".") {
 				return &Imitation{Brand: b.name, Official: b.domains[0], How: tr("l'adresse officielle « %s » est placée au début pour tromper", "the official address “%s” is placed at the start to deceive", d), Strong: true}
 			}
@@ -149,7 +149,7 @@ func findImitation(t Target) *Imitation {
 	return nil
 }
 
-// matchLabel compare une partie du nom aux marques ; hosted = sous-domaine ou page hébergée.
+// matchLabel compares one part of the name with the brands; hosted = subdomain or hosted page.
 func matchLabel(label string, hosted bool) *Imitation {
 	hit := func(b brand, how Text, strong bool) *Imitation {
 		return &Imitation{Brand: b.name, Official: b.domains[0], How: how, Strong: strong, Weak: b.common}
@@ -157,7 +157,7 @@ func matchLabel(label string, hosted bool) *Imitation {
 	included := tr("le nom de la marque est inclus dans l'adresse", "the address includes the brand's name")
 	skel := skeleton(label)
 	for _, b := range brands {
-		// Sur 3 ou 4 lettres la comparaison visuelle accuserait à tort (ici.fr et LCL).
+		// With 3 or 4 letters the visual comparison would accuse wrongly (ici.fr and LCL).
 		if len(b.label) >= 5 && label != b.label && skel == skeleton(b.label) {
 			return hit(b, tr("des caractères trompeurs remplacent ceux du vrai nom", "deceptive characters replace those of the real name"), true)
 		}
@@ -188,14 +188,14 @@ func matchLabel(label string, hosted bool) *Imitation {
 
 var lookalikes = strings.NewReplacer(
 	"rn", "m", "vv", "w", "0", "o", "1", "l", "3", "e", "5", "s", "i", "l",
-	// Cyrillique et grec visuellement proches du latin.
+	// Cyrillic and Greek letters that look like Latin ones.
 	"а", "a", "в", "b", "с", "c", "ԁ", "d", "е", "e", "һ", "h", "і", "l", "ј", "j", "к", "k", "ӏ", "l", "м", "m",
 	"н", "h", "о", "o", "р", "p", "ԛ", "q", "ѕ", "s", "т", "t", "у", "y", "ԝ", "w", "х", "x",
 	"α", "a", "ε", "e", "ι", "l", "κ", "k", "ν", "v", "ο", "o", "ρ", "p", "τ", "t", "υ", "u", "χ", "x",
 	"ı", "l", "ł", "l", "ø", "o", "đ", "d", "ɡ", "g", "ɑ", "a",
 )
 
-// skeleton ramène un nom à sa forme visuelle : « paypa1 » et « paypal » donnent le même résultat.
+// skeleton reduces a name to its visual shape: "paypa1" and "paypal" give the same result.
 func skeleton(s string) string {
 	s = strings.Map(func(r rune) rune {
 		if unicode.Is(unicode.Mn, r) {
@@ -206,7 +206,7 @@ func skeleton(s string) string {
 	return lookalikes.Replace(s)
 }
 
-// mixedScripts repère une partie du nom qui mélange l'alphabet latin avec le cyrillique ou le grec.
+// mixedScripts spots a part of the name that mixes the Latin alphabet with Cyrillic or Greek.
 func mixedScripts(name string) bool {
 	for _, label := range strings.Split(name, ".") {
 		latin, other := false, false
@@ -221,7 +221,7 @@ func mixedScripts(name string) bool {
 	return false
 }
 
-// oneEdit : une lettre ajoutée, retirée, changée, ou deux voisines inversées.
+// oneEdit: one letter added, removed or changed, or two neighbors swapped.
 func oneEdit(s, t string) bool {
 	a, b := []rune(s), []rune(t)
 	if len(a) > len(b) {

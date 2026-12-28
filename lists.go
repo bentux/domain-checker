@@ -17,8 +17,8 @@ import (
 	"strings"
 )
 
-// Keys : clés facultatives saisies par l'utilisateur. Elles ne quittent son profil Windows que vers leur service.
-// shortcut: fichier en clair protégé par les droits du profil, à chiffrer (DPAPI) si une clé payante est ajoutée.
+// Keys: optional keys entered by the user. They leave the Windows profile only for their own service.
+// shortcut: plain text file protected by the profile's permissions, encrypt it (DPAPI) if a paid key is added.
 type Keys struct {
 	URLhaus      string `json:"urlhaus"`
 	SafeBrowsing string `json:"safeBrowsing"`
@@ -26,13 +26,13 @@ type Keys struct {
 
 var keyFormat = regexp.MustCompile(`^[A-Za-z0-9_-]{0,200}$`)
 
-// refusal rend le motif d'un refus de clé (voir denied), ou un texte vide si l'erreur vient d'ailleurs.
+// refusal returns why a key was rejected (see denied), or an empty text if the error comes from elsewhere.
 func refusal(err error) Text {
 	t, _ := errors.AsType[Text](err)
 	return t
 }
 
-// denied lit une réponse en erreur. Google répond 400 aussi bien pour une clé fausse que pour une adresse invalide.
+// denied reads an error response. Google answers 400 for a wrong key as well as for an invalid address.
 func denied(status int, body []byte) error {
 	switch {
 	case bytes.Contains(body, []byte(`"SERVICE_DISABLED"`)):
@@ -47,7 +47,7 @@ func denied(status int, body []byte) error {
 
 func keysPath() (string, error) {
 	dir, err := os.UserConfigDir()
-	// Reprend le dossier de l'ancien nom. Sans effet s'il n'existe pas ou si le nouveau est déjà là.
+	// Takes over the folder of the old name. No effect if it does not exist or if the new one is already there.
 	_ = os.Rename(filepath.Join(dir, "DomaineChecker"), filepath.Join(dir, "DomainChecker"))
 	return filepath.Join(dir, "DomainChecker", "cles.json"), err
 }
@@ -86,7 +86,7 @@ func saveKeys(k Keys) error {
 	return os.WriteFile(p, b, 0o600)
 }
 
-// callList interroge une liste à clé. Les redirections sont refusées : elles emporteraient la clé.
+// callList queries a list that needs a key. Redirects are refused: they would carry the key along.
 func (c *Checker) callList(ctx context.Context, method, endpoint, body, header, key string, dst any) error {
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, strings.NewReader(body))
 	if err != nil {
@@ -110,10 +110,10 @@ func (c *Checker) callList(ctx context.Context, method, endpoint, body, header, 
 	return json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(dst)
 }
 
-// fileHosts : sites où chacun dépose des fichiers, sans être des plateformes de pages.
+// fileHosts: sites where anyone can drop files, without being page platforms.
 var fileHosts = strings.Fields("bitbucket.org gitlab.com mediafire.com mega.nz archive.org sourceforge.net pastebin.com catbox.moe")
 
-// askURLhaus cherche les fichiers malveillants distribués depuis cet hôte.
+// askURLhaus looks for malicious files distributed from this host.
 func (c *Checker) askURLhaus(ctx context.Context, t Target, key string) FilterResult {
 	r := FilterResult{Name: "URLhaus"}
 	var out struct {
@@ -125,7 +125,7 @@ func (c *Checker) askURLhaus(ctx context.Context, t Target, key string) FilterRe
 	err := c.callList(ctx, http.MethodPost, c.urlhaus, url.Values{"host": {t.Host}}.Encode(), "Auth-Key", key, &out)
 	r.Refused = refusal(err)
 	r.Answered = err == nil && (out.Status == "ok" || out.Status == "no_results")
-	// Sur github.com ou une plateforme, un fichier signalé ne dit rien du reste du site.
+	// On github.com or a platform, a reported file says nothing about the rest of the site.
 	if _, known := isOfficial(t); known || t.Shared != "" || slices.Contains(fileHosts, t.Domain) {
 		r.Elsewhere = r.Answered && len(out.URLs) > 0
 		return r
@@ -137,7 +137,7 @@ func (c *Checker) askURLhaus(ctx context.Context, t Target, key string) FilterRe
 	return r
 }
 
-// askSafeBrowsing vérifie l'adresse, sans ses paramètres qui peuvent être personnels.
+// askSafeBrowsing checks the address, without its parameters, which may be personal.
 func (c *Checker) askSafeBrowsing(ctx context.Context, link, key string) FilterResult {
 	r := FilterResult{Name: "Google Safe Browsing"}
 	var out struct {
