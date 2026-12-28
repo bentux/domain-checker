@@ -4,6 +4,7 @@
 
 ### Nouveautés
 
+- **Nouveau nom** : Domaine checker devient Domain checker. Les clés déjà enregistrées sont reprises.
 - **Résultat de chaque liste** : une section montre l'avis de Quad9, Cloudflare, DNS4EU, Control D, URLhaus et Google Safe Browsing : rien trouvé, signalé, pas de réponse, clé refusée ou pas de clé.
 - **Avertissement** avant d'ouvrir et d'analyser la page d'un site déjà jugé dangereux.
 - Une clé Google refusée est expliquée : clé fausse, API non activée ou clé restreinte.
@@ -16,7 +17,7 @@
 
 ### Empreinte SHA-256
 
-`2ab2f081f88799b3419bfd9c51768069a7652f801607539d7ac21f78eeaca81d` DomaineChecker.exe
+`3d2f2c947bbc71b80cfa4f29ba615f4e958a2264ed259ebea870e67b0f64d694` DomainChecker.exe
 
 ## 1.1.0 (28 décembre 2026)
 
@@ -44,7 +45,7 @@ Le domaine est aussi envoyé à DNS4EU et Control D, et l'adresse IP du site à 
 
 ## 1.0.0 (28 décembre 2026)
 
-Première version de Domaine checker, un exe portable pour Windows 10 et 11 (64 bits).
+Première version de Domain checker, un exe portable pour Windows 10 et 11 (64 bits).
 
 ### Fonctions
 

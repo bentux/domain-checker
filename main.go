@@ -1,4 +1,4 @@
-// Domaine checker vérifie si un nom de domaine semble légitime. Voir docs/CODE.md.
+// Domain checker vérifie si un nom de domaine semble légitime. Voir docs/CODE.md.
 package main
 
 import (
@@ -40,7 +40,7 @@ func main() {
 	}
 	app := &App{ctx: context.Background(), checker: newChecker()}
 	err = wails.Run(&options.App{
-		Title:            "Domaine checker",
+		Title:            "Domain checker",
 		Width:            1000,
 		Height:           780,
 		MinWidth:         480,
