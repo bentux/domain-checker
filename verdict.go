@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/netip"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -67,18 +68,24 @@ func judge(f Facts) Report {
 	incomplete := false
 
 	// Réputation
-	var blockers, silent []string
+	var blockers, past, silent []string
 	for _, x := range f.Filters {
 		if x.Blocked {
 			blockers = append(blockers, x.Name)
+		} else if x.Past {
+			past = append(past, x.Name)
+		} else if x.BadKey {
+			add(info, "Clé "+x.Name+" refusée", "Corrigez-la dans « Listes supplémentaires ». Les autres contrôles ont eu lieu.")
 		} else if !x.Answered {
 			silent = append(silent, x.Name)
 		}
 	}
 	switch {
 	case len(blockers) > 0:
-		add(bad, "Signalé comme malveillant", "Bloqué par "+strings.Join(blockers, " et ")+", qui recense les sites d'hameçonnage et de logiciels malveillants.")
-	case len(silent) == len(f.Filters) || f.A == nil:
+		add(bad, "Signalé comme malveillant", "Présent dans "+plural(len(blockers), "la liste", "les listes")+" de "+join(blockers)+", qui "+plural(len(blockers), "recense", "recensent")+" les sites d'hameçonnage et de logiciels malveillants."+googleNote(blockers))
+	case len(past) > 0:
+		add(warn, "Déjà signalé par le passé", join(past)+" y a recensé des fichiers malveillants, qui ne sont plus en ligne.")
+	case !slices.ContainsFunc(f.Filters, func(x FilterResult) bool { return x.Answered }) || f.A == nil:
 		incomplete = true
 		add(unknown, "Réputation non vérifiée", "Les filtres de sécurité n'ont pas répondu. Relancez la vérification.")
 	default:
@@ -88,9 +95,9 @@ func judge(f Facts) Report {
 				names = append(names, x.Name)
 			}
 		}
-		detail := "Absent des listes de blocage de " + strings.Join(names, " et ") + "."
+		detail := "Absent des listes de blocage de " + join(names) + "."
 		if len(silent) > 0 {
-			detail += " Pas de réponse de " + strings.Join(silent, " et ") + "."
+			detail += " Pas de réponse de " + join(silent) + "."
 		}
 		add(ok, "Aucun signalement connu", detail)
 	}
@@ -176,6 +183,18 @@ func judge(f Facts) Report {
 			detail += " Ses réponses sont signées par DNSSEC, ce qui empêche leur falsification."
 		}
 		add(ok, "DNS en ordre", detail)
+	}
+
+	// Hébergeur
+	if f.Hosting != nil {
+		detail := "Pays où ce réseau est enregistré : " + f.Hosting.Country + ". Le serveur peut se trouver ailleurs."
+		if relay.MatchString(f.Hosting.Name) {
+			detail += " Cet intermédiaire masque le véritable hébergeur."
+		}
+		add(info, "Hébergé par "+f.Hosting.Name, detail)
+	}
+	if f.KeysErr != nil {
+		add(info, "Clés illisibles", "Vos clés enregistrées n'ont pas pu être lues. Saisissez-les à nouveau dans « Listes supplémentaires ».")
 	}
 
 	// Certificat
@@ -288,6 +307,31 @@ func contains(rs []Record, r Record) bool {
 		}
 	}
 	return false
+}
+
+var relay = regexp.MustCompile(`(?i)cloudflare|akamai|fastly`)
+
+// join écrit « a, b et c ».
+func join(s []string) string {
+	if len(s) < 2 {
+		return strings.Join(s, "")
+	}
+	return strings.Join(s[:len(s)-1], ", ") + " et " + s[len(s)-1]
+}
+
+func plural(n int, one, many string) string {
+	if n > 1 {
+		return many
+	}
+	return one
+}
+
+// googleNote : mention exigée par les conditions de Safe Browsing.
+func googleNote(blockers []string) string {
+	if slices.Contains(blockers, "Google Safe Browsing") {
+		return " Avis fourni par Google, qui ne garantit pas son exactitude."
+	}
+	return ""
 }
 
 // stopped rend le statut du registre qui indique une suspension ou une suppression, sinon une chaîne vide.

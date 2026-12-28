@@ -2,7 +2,7 @@
 
 ## Vue d'ensemble
 
-L'application est un exécutable Go unique. Wails affiche `frontend/` dans une fenêtre WebView2 et relie le JavaScript au Go par une seule fonction, `App.Check`.
+L'application est un exécutable Go unique. Wails affiche `frontend/` dans une fenêtre WebView2 et relie le JavaScript au Go par les méthodes de `App` : `Check`, `Follow`, `Subdomains`, `LoadKeys` et `SaveKeys`.
 
 ```mermaid
 flowchart LR
@@ -12,9 +12,13 @@ flowchart LR
   Gather --> DNS[dns.go<br>DNS neutre et filtres]
   Gather --> RDAP[rdap.go<br>registre]
   Gather --> TLS[check.go<br>certificat]
-  DNS & RDAP & TLS -->|Facts| Judge[verdict.go<br>judge]
+  Gather --> Lists[lists.go<br>listes à clé]
+  Gather --> Hosting[hosting.go<br>hébergeur]
+  DNS & RDAP & TLS & Lists & Hosting -->|Facts| Judge[verdict.go<br>judge]
   Brands[brands.go<br>imitations] --> Judge
   Judge -->|Report| UI
+  UI -->|à la demande| Follow[follow.go<br>Follow] --> Page[page.go<br>judgePage] -->|Trail| UI
+  UI -->|à la demande| Subs[subdomains.go<br>Subdomains] --> UI
 ```
 
 La collecte (`gather`) et le jugement (`judge`) sont séparés : `judge` ne fait aucun appel réseau, donc chaque règle se teste sans Internet.
@@ -29,6 +33,11 @@ La collecte (`gather`) et le jugement (`judge`) sont séparés : `judge` ne fait
 | `dns.go` | DNS par HTTPS (RFC 8484), nettoyage du texte reçu, adresses privées |
 | `rdap.go` | Registre officiel : création, expiration, bureau d'enregistrement |
 | `brands.go` | Marques surveillées et détection des imitations |
+| `follow.go` | Suivi des redirections, connexion limitée aux adresses publiques |
+| `page.go` | Lecture de la page d'arrivée et constats |
+| `subdomains.go` | Sous-domaines d'après les registres de certificats |
+| `lists.go` | URLhaus, Google Safe Browsing et enregistrement des clés |
+| `hosting.go` | Réseau et pays de l'adresse IP |
 | `verdict.go` | Constats, verdict et textes |
 | `frontend/` | Interface en HTML, CSS et JavaScript sans dépendance |
 | `winres/` | Icône, manifeste et version de l'exe |
@@ -38,11 +47,14 @@ La collecte (`gather`) et le jugement (`judge`) sont séparés : `judge` ne fait
 | Service | Usage |
 | --- | --- |
 | `cloudflare-dns.com`, puis `dns.google` en secours | Enregistrements DNS |
-| `dns.quad9.net`, `security.cloudflare-dns.com` | Réputation |
+| `dns.quad9.net`, `security.cloudflare-dns.com`, `protective.joindns4.eu`, `freedns.controld.com` | Réputation |
+| `urlhaus-api.abuse.ch`, `safebrowsing.googleapis.com` | Réputation, si une clé est enregistrée |
+| `origin.asn.cymru.com`, par le DNS neutre | Hébergeur |
+| `api.certspotter.com`, `crt.sh` | Sous-domaines, à la demande |
 | `data.iana.org`, puis le registre de l'extension | Âge et bureau d'enregistrement |
-| Le site vérifié, port 443 | Certificat, sans charger de page |
+| Le site vérifié, port 443 | Certificat. La page n'est chargée qu'à la demande |
 
-Quad9 signale un blocage par `NXDOMAIN` sans section « authority », Cloudflare par l'adresse `0.0.0.0`. `blocked` compare ces réponses à celle du DNS neutre.
+Quad9 signale un blocage par `NXDOMAIN` sans section « authority », Cloudflare et Control D par l'adresse `0.0.0.0`, DNS4EU par celle de sa page d'avertissement (`51.15.69.11`, constatée et non documentée). `blocked` compare ces réponses à celle du DNS neutre.
 
 ## Règles du verdict
 
@@ -60,8 +72,13 @@ Avertissements : domaine de moins de 90 jours, imitation, plateforme ouverte à 
 
 Une marque qui est aussi un mot courant (`common`, comme Orange) ne donne jamais `danger` quand elle est seulement incluse dans le nom. Une simple ressemblance n'est plus signalée comme suspecte après cinq ans d'existence.
 
+L'analyse de la page passe par la même fonction `conclude`, et ne peut qu'aggraver le verdict affiché.
+
 ## Sécurité
 
+- `Follow` ne fait que lire : pas de script, pas d'image, pas d'affichage. Taille, durée et nombre de redirections sont limités.
+- `dialPublic` contrôle l'adresse IP à chaque connexion, redirections comprises.
+- Les clés voyagent dans un en-tête, jamais dans l'adresse, et les redirections sont refusées pour ces appels.
 - Tout ce qui vient du DNS, du registre ou du certificat est non fiable : taille limitée, caractères de contrôle remplacés (`printable`), affichage par `textContent` et CSP stricte.
 - `isPublic` empêche un domaine piégé de faire contacter le réseau local.
 - Les redirections hors HTTPS sont refusées et les certificats toujours vérifiés.
@@ -78,6 +95,6 @@ Une marque qui est aussi un mot courant (`common`, comme Orange) ne donne jamais
 go install github.com/tc-hib/go-winres@v0.3.3
 ./build.sh                                       # Linux, macOS ou Git Bash
 go test .                                        # sans Internet
-LIVE=laposte.fr,exemple.com go test -run TestLive -v .   # vrais services
+LIVE=laposte.fr,exemple.com go test -run TestLive -v .   # vrais services, PAGES=1 pour ouvrir aussi les pages
 go test -run xxx -fuzz FuzzParseTarget -fuzztime 20s .
 ```

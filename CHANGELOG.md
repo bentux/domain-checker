@@ -1,5 +1,29 @@
 # Notes de version
 
+## 1.1.0 (28 décembre 2026)
+
+### Nouveautés
+
+- **Analyse de la page**, à la demande : l'outil suit les redirections jusqu'à la destination, puis repère les demandes de mot de passe ou de carte, les marques usurpées, les formulaires envoyés ailleurs et les téléchargements. Le code de la page n'est jamais exécuté.
+- **Sous-domaines**, à la demande : liste tirée des registres publics de certificats, avec les adresses de chacun.
+- **Deux listes de blocage de plus**, sans clé : DNS4EU et Control D.
+- **Deux listes facultatives** avec une clé gratuite : URLhaus et Google Safe Browsing.
+- **Hébergeur** du site et pays d'enregistrement de son réseau.
+
+### Limites connues
+
+- La liste des sous-domaines n'est jamais garantie complète. Sans clé, Cert Spotter n'accepte qu'une dizaine de recherches par heure.
+- Une page construite par du code n'est analysée qu'en partie, et certains sites refusent les outils automatiques.
+- Les limites de la version 1.0.0 restent valables.
+
+### Confidentialité
+
+Le domaine est aussi envoyé à DNS4EU et Control D, et l'adresse IP du site à Team Cymru. Ouvrir une page peut signaler à l'expéditeur que son lien a été suivi : l'outil ne le fait que si vous cliquez.
+
+### Empreinte SHA-256
+
+`6050982b6b66315b9ff2233dcade3872d3802d9a9357ae309ed03e4a3bc07262` DomaineChecker.exe
+
 ## 1.0.0 (28 décembre 2026)
 
 Première version de Domaine checker, un exe portable pour Windows 10 et 11 (64 bits).

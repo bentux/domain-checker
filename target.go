@@ -40,18 +40,39 @@ var platforms = func() map[string]string {
 
 var errInput = errors.New("Saisissez un nom de domaine, par exemple exemple.fr")
 
-// parseTarget extrait le nom d'hôte de la saisie comme le ferait un navigateur, puis isole le domaine réservé.
-func parseTarget(input string) (Target, error) {
+// cleanURL lit la saisie comme le ferait un navigateur, en http(s) et sans identifiants.
+func cleanURL(input string) (*url.URL, error) {
 	s := strings.TrimSpace(input)
 	if s == "" || len(s) > 4096 {
-		return Target{}, errInput
+		return nil, errInput
 	}
-	// Formes « désarmées » des alertes de sécurité, puis « \ » que les navigateurs lisent comme « / ».
-	s = strings.NewReplacer("[.]", ".", "(.)", ".", `\`, "/").Replace(s)
-	s = s[len(scheme.FindString(s)):]
-	u, err := url.Parse("https://" + strings.TrimLeft(s, "/"))
+	// Formes « désarmées » des alertes de sécurité.
+	s = strings.NewReplacer("[.]", ".", "(.)", ".").Replace(s)
+	prefix := scheme.FindString(s)
+	s = strings.TrimLeft(s[len(prefix):], `/\`)
+	// Les navigateurs lisent « \ » comme « / » avant les paramètres.
+	if i := strings.IndexAny(s, "?#"); i >= 0 {
+		s = strings.ReplaceAll(s[:i], `\`, "/") + s[i:]
+	} else {
+		s = strings.ReplaceAll(s, `\`, "/")
+	}
+	proto := "https://"
+	if p := strings.ToLower(prefix); p == "http://" || p == "hxxp://" {
+		proto = "http://"
+	}
+	u, err := url.Parse(proto + s)
 	if err != nil {
-		return Target{}, errInput
+		return nil, errInput
+	}
+	u.User = nil
+	return u, nil
+}
+
+// parseTarget extrait le nom d'hôte de la saisie, puis isole le domaine réservé.
+func parseTarget(input string) (Target, error) {
+	u, err := cleanURL(input)
+	if err != nil {
+		return Target{}, err
 	}
 	name := strings.TrimSuffix(u.Hostname(), ".")
 	if _, err := netip.ParseAddr(name); err == nil {
