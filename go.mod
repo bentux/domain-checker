@@ -1,4 +1,4 @@
-module domaine-checker
+module domain-checker
 
 go 1.27.5
 

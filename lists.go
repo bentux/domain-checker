@@ -52,7 +52,9 @@ func denied(status int, body []byte) error {
 
 func keysPath() (string, error) {
 	dir, err := os.UserConfigDir()
-	return filepath.Join(dir, "DomaineChecker", "cles.json"), err
+	// Reprend le dossier de l'ancien nom. Sans effet s'il n'existe pas ou si le nouveau est déjà là.
+	_ = os.Rename(filepath.Join(dir, "DomaineChecker"), filepath.Join(dir, "DomainChecker"))
+	return filepath.Join(dir, "DomainChecker", "cles.json"), err
 }
 
 func loadKeys() (k Keys, err error) {

@@ -9,6 +9,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -173,6 +174,32 @@ func TestKeys(t *testing.T) {
 	}
 	if saveKeys(Keys{URLhaus: "a\r\nHost: x"}) == nil {
 		t.Error("clé invalide acceptée")
+	}
+}
+
+func TestKeysRenamed(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", dir)
+	t.Setenv("AppData", dir)
+	old := filepath.Join(dir, "DomaineChecker")
+	put := func(key string) {
+		if err := os.MkdirAll(old, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(old, "cles.json"), []byte(`{"urlhaus":"`+key+`"}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("ancienne")
+	if k, err := loadKeys(); err != nil || k.URLhaus != "ancienne" {
+		t.Error(k, err)
+	}
+	if err := saveKeys(Keys{URLhaus: "nouvelle"}); err != nil {
+		t.Fatal(err)
+	}
+	put("ancienne") // une ancienne version relancée ne doit pas écraser les nouvelles clés
+	if k, err := loadKeys(); err != nil || k.URLhaus != "nouvelle" {
+		t.Error(k, err)
 	}
 }
 
