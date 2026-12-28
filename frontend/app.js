@@ -54,6 +54,7 @@ function resetFollow() {
 }
 
 function show(r) {
+  $("confirm").close(); // la question portait sur le résultat précédent
   setVerdict(r);
   $("prefix").textContent = r.prefix;
   $("domain").textContent = r.domain;
@@ -117,7 +118,7 @@ async function forCurrent(call, done, failed) {
   }
 }
 
-$("follow").addEventListener("click", async () => {
+async function follow() {
   const button = $("follow");
   button.disabled = true;
   button.textContent = "Analyse…";
@@ -132,7 +133,14 @@ $("follow").addEventListener("click", async () => {
     if (rank[r.verdict] > rank[$("panel").dataset.verdict]) setVerdict(r);
     resetFollow();
   }, () => { resetFollow(); $("follow-note").textContent = "L'analyse s'est interrompue. Relancez-la."; });
+}
+
+$("follow").addEventListener("click", () => {
+  if ($("panel").dataset.verdict === "danger") $("confirm").showModal();
+  else follow();
 });
+$("confirm-no").addEventListener("click", () => $("confirm").close());
+$("confirm-yes").addEventListener("click", () => { $("confirm").close(); follow(); });
 
 $("next").addEventListener("click", () => {
   $("input").value = $("next").dataset.url;

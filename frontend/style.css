@@ -72,6 +72,7 @@ dialog label { margin: 20px 0 6px; font-weight: 650; }
 dialog input { width: 100%; font-size: 16px; padding: 10px 12px; border: 1px solid #77839a; }
 #keys-error { min-height: 1.5em; margin: 12px 0; font-weight: 650; color: var(--danger); }
 dialog .field { gap: 20px; }
+#confirm .field { margin-top: 24px; }
 
 details { margin-top: 24px; }
 summary { font-weight: 650; cursor: pointer; padding: 6px 0; width: fit-content; }

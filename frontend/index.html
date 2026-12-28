@@ -79,6 +79,14 @@
     </div>
   </form>
 </dialog>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <h2 id="confirm-title">Ouvrir cette page quand même ?</h2>
+  <p id="confirm-text">Ce site est déjà jugé dangereux. L'outil lit la page sans l'afficher ni exécuter son code, mais le site verra votre adresse IP et l'escroc pourra savoir que son lien a été ouvert.</p>
+  <div class="field">
+    <button id="confirm-no" class="second" autofocus>Ne pas ouvrir</button>
+    <button id="confirm-yes" class="link">Ouvrir et analyser</button>
+  </div>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>
