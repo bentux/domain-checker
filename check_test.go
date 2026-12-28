@@ -101,7 +101,7 @@ func good(host string) Facts {
 	a.addrs = []netip.Addr{netip.MustParseAddr("93.184.216.34")}
 	return Facts{Target: tg, Now: now, A: a, AAAA: &dnsAnswer{}, NS: ans("NS", "ns1."+tg.Domain), MX: ans("MX", "10 mail."+tg.Domain),
 		TXT: ans("TXT", "v=spf1 -all"), DMARC: ans("TXT", "v=DMARC1; p=reject"), CAA: &dnsAnswer{},
-		Filters: []FilterResult{{Name: "Quad9", Answered: true}, {Name: "Cloudflare Security", Answered: true}},
+		Filters: []FilterResult{{Name: "DNS4EU", Answered: true}, {Name: "Cloudflare Security", Answered: true}},
 		Reg:     &Registration{Created: now.AddDate(-12, 0, 0), Expires: now.AddDate(1, 0, 0), Registrar: "Gandi"},
 		Cert:    &x509.Certificate{NotAfter: now.AddDate(0, 2, 0)}, CertTried: true}
 }
@@ -172,8 +172,8 @@ func TestCheckEndToEnd(t *testing.T) {
 			h := dnsmessage.ResourceHeader{Name: q.Name, Class: q.Class}
 			evil := strings.HasPrefix(q.Name.String(), "evil")
 			switch {
-			case block == "nx" && evil:
-				m.RCode = dnsmessage.RCodeNameError
+			case block == "refused":
+				m.RCode = dnsmessage.RCodeRefused
 			case q.Type == dnsmessage.TypeA && block == "zero" && evil:
 				m.Answers = []dnsmessage.Resource{{Header: h, Body: &dnsmessage.AResource{}}}
 			case q.Type == dnsmessage.TypeA:
@@ -191,7 +191,7 @@ func TestCheckEndToEnd(t *testing.T) {
 		}
 	}
 	mux.Handle("/dns", dns(""))
-	mux.Handle("/nx", dns("nx"))
+	mux.Handle("/refused", dns("refused"))
 	mux.Handle("/zero", dns("zero"))
 	var calls atomic.Int32
 	mux.HandleFunc("/flaky", func(w http.ResponseWriter, r *http.Request) {
@@ -199,7 +199,7 @@ func TestCheckEndToEnd(t *testing.T) {
 			http.Error(w, "panne", 503)
 			return
 		}
-		dns("nx")(w, r)
+		dns("zero")(w, r)
 	})
 	srv := httptest.NewTLSServer(mux)
 	defer srv.Close()
@@ -218,7 +218,7 @@ func TestCheckEndToEnd(t *testing.T) {
 	c.dialCert = func(context.Context, string, netip.Addr) (*x509.Certificate, error) {
 		return &x509.Certificate{NotAfter: time.Now().Add(day)}, nil
 	}
-	for _, f := range []string{"/nx", "/zero", "/flaky"} {
+	for _, f := range []string{"/zero", "/flaky"} {
 		c.filters = []filter{{"Filtre", srv.URL + f}}
 		if r := c.Check(context.Background(), "evil.com"); r.Verdict != "danger" {
 			t.Errorf("%s : %s", f, r.Verdict)
@@ -233,6 +233,10 @@ func TestCheckEndToEnd(t *testing.T) {
 				t.Errorf("enregistrement absent : %v dans %v", want, r.Records)
 			}
 		}
+	}
+	c.filters = []filter{{"Filtre", srv.URL + "/refused"}}
+	if r := c.Check(context.Background(), "gentil.com"); r.Verdict != "caution" || !strings.Contains(r.Lists[0].Detail, "refuse la requête") {
+		t.Errorf("refus : %s %+v", r.Verdict, r.Lists)
 	}
 }
 
@@ -252,15 +256,14 @@ func TestAskFilterWhy(t *testing.T) {
 func TestBlocked(t *testing.T) {
 	zero, real := netip.IPv4Unspecified(), netip.MustParseAddr("1.1.1.1")
 	ans := func(ips ...netip.Addr) *dnsAnswer { return &dnsAnswer{addrs: ips} }
-	nx := &dnsAnswer{rcode: dnsmessage.RCodeNameError}
 	for name, c := range map[string]struct {
 		neutral, filtered *dnsAnswer
 		want              bool
 	}{
 		"normal": {ans(real), ans(real), false}, "Cloudflare": {ans(real), ans(zero), true}, "leurre": {ans(real, zero), ans(zero), true},
-		"0.0.0.0 d'origine": {ans(zero), ans(zero), false}, "Quad9": {ans(real), nx, true}, "muet": {ans(real), nil, false},
+		"0.0.0.0 d'origine": {ans(zero), ans(zero), false}, "muet": {ans(real), nil, false},
 		"DNS4EU":        {ans(real), ans(dns4euWarning), true},
-		"cache négatif": {ans(real), &dnsAnswer{rcode: dnsmessage.RCodeNameError, authority: 1}, false},
+		"cache négatif": {ans(real), &dnsAnswer{rcode: dnsmessage.RCodeNameError}, false},
 	} {
 		if blocked(c.neutral, c.filtered) != c.want {
 			t.Errorf("%s : attendu %v", name, c.want)

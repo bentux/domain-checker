@@ -152,7 +152,7 @@ func TestListLine(t *testing.T) {
 		{FilterResult{NoKey: true}, io.EOF, unknown, "illisible"},
 		{FilterResult{Refused: "Clé refusée"}, nil, unknown, "Clé refusée"},
 		{FilterResult{}, nil, unknown, "Pas de réponse"},
-		{FilterResult{Why: "délai dépassé"}, nil, unknown, "Pas de réponse : délai dépassé"},
+		{FilterResult{Why: "délai dépassé"}, nil, unknown, "Pas d'avis : délai dépassé"},
 	} {
 		if got := listLine(x.r, x.err); got.Level != x.level || !strings.Contains(got.Detail, x.text) {
 			t.Errorf("%+v : %+v", x.r, got)

@@ -5,19 +5,20 @@
 ### Nouveautés
 
 - **Nouveau nom** : Domaine checker devient Domain checker. Les clés déjà enregistrées sont reprises.
-- **Résultat de chaque liste** : une section montre l'avis de Quad9, Cloudflare, DNS4EU, Control D, URLhaus et Google Safe Browsing : rien trouvé, signalé, pas de réponse, clé refusée ou pas de clé.
+- **Résultat de chaque liste** : une section montre l'avis de Cloudflare, DNS4EU, Control D, URLhaus et Google Safe Browsing : rien trouvé, signalé, pas d'avis, clé refusée ou pas de clé.
 - **Avertissement** avant d'ouvrir et d'analyser la page d'un site déjà jugé dangereux.
 - Une clé Google refusée est expliquée : clé fausse, API non activée ou clé restreinte.
 - Après l'enregistrement d'une clé, la vérification affichée est relancée.
 
 ### Corrections
 
+- **Quad9 est retiré** : ce service refuse toute requête venant de France depuis le 24 novembre 2026. Les versions 1.0.0 et 1.1.0 n'y ont donc plus son avis.
 - Un filtre qui ne répond pas est interrogé une seconde fois. S'il reste muet, le motif est affiché.
 - Une adresse refusée par Google n'est plus présentée comme une clé refusée.
 
 ### Empreinte SHA-256
 
-`3d2f2c947bbc71b80cfa4f29ba615f4e958a2264ed259ebea870e67b0f64d694` DomainChecker.exe
+`8bad66a1cb63932af1918f1df167568f5ab9296141142d3905afb0d45b3da5c6` DomainChecker.exe
 
 ## 1.1.0 (28 décembre 2026)
 
