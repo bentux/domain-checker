@@ -1,6 +1,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -23,10 +24,31 @@ type Keys struct {
 	SafeBrowsing string `json:"safeBrowsing"`
 }
 
-var (
-	keyFormat = regexp.MustCompile(`^[A-Za-z0-9_-]{0,200}$`)
-	errKey    = errors.New("clé refusée")
-)
+var keyFormat = regexp.MustCompile(`^[A-Za-z0-9_-]{0,200}$`)
+
+// keyError dit, pour l'utilisateur, pourquoi un service refuse sa clé.
+type keyError string
+
+func (e keyError) Error() string { return string(e) }
+
+// refusal rend le motif d'un refus de clé, ou "" si l'erreur vient d'ailleurs.
+func refusal(err error) string {
+	k, _ := errors.AsType[keyError](err)
+	return string(k)
+}
+
+// denied lit une réponse en erreur. Google répond 400 aussi bien pour une clé fausse que pour une adresse invalide.
+func denied(status int, body []byte) error {
+	switch {
+	case bytes.Contains(body, []byte(`"SERVICE_DISABLED"`)):
+		return keyError("Clé reconnue, mais l'API Safe Browsing n'est pas activée dans votre projet Google")
+	case bytes.Contains(body, []byte(`"API_KEY_SERVICE_BLOCKED"`)):
+		return keyError("Clé reconnue, mais ses restrictions n'autorisent pas l'API Safe Browsing")
+	case status == http.StatusUnauthorized, status == http.StatusForbidden, bytes.Contains(body, []byte(`"API_KEY_INVALID"`)):
+		return keyError("Clé refusée par le service")
+	}
+	return fmt.Errorf("HTTP %d", status)
+}
 
 func keysPath() (string, error) {
 	dir, err := os.UserConfigDir()
@@ -84,13 +106,11 @@ func (c *Checker) callList(ctx context.Context, method, endpoint, body, header, 
 		return err
 	}
 	defer resp.Body.Close()
-	switch resp.StatusCode {
-	case http.StatusOK:
-		return json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(dst)
-	case http.StatusBadRequest, http.StatusUnauthorized, http.StatusForbidden:
-		return errKey
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+		return denied(resp.StatusCode, body)
 	}
-	return fmt.Errorf("HTTP %d", resp.StatusCode)
+	return json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(dst)
 }
 
 // fileHosts : sites où chacun dépose des fichiers, sans être des plateformes de pages.
@@ -106,10 +126,11 @@ func (c *Checker) askURLhaus(ctx context.Context, t Target, key string) FilterRe
 		} `json:"urls"`
 	}
 	err := c.callList(ctx, http.MethodPost, c.urlhaus, url.Values{"host": {t.Host}}.Encode(), "Auth-Key", key, &out)
-	r.BadKey = errors.Is(err, errKey) || strings.HasSuffix(out.Status, "auth_key")
+	r.Refused = refusal(err)
 	r.Answered = err == nil && (out.Status == "ok" || out.Status == "no_results")
 	// Sur github.com ou une plateforme, un fichier signalé ne dit rien du reste du site.
 	if _, known := isOfficial(t); known || t.Shared != "" || slices.Contains(fileHosts, t.Domain) {
+		r.Elsewhere = r.Answered && len(out.URLs) > 0
 		return r
 	}
 	r.Past = r.Answered && len(out.URLs) > 0
@@ -126,7 +147,7 @@ func (c *Checker) askSafeBrowsing(ctx context.Context, link, key string) FilterR
 		Threats []json.RawMessage `json:"threats"`
 	}
 	err := c.callList(ctx, http.MethodGet, c.safeBrowsing+"?alt=json&urls="+url.QueryEscape(link), "", "X-Goog-Api-Key", key, &out)
-	r.BadKey = errors.Is(err, errKey)
+	r.Refused = refusal(err)
 	r.Answered = err == nil
 	r.Blocked = len(out.Threats) > 0
 	return r

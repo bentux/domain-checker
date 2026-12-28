@@ -8,7 +8,9 @@ import (
 	"net"
 	"net/http"
 	"net/netip"
+	"net/url"
 	"slices"
+	"strconv"
 	"sync"
 	"time"
 
@@ -81,11 +83,14 @@ type Facts struct {
 
 // FilterResult est l'avis d'un filtre. Answered faux signifie qu'on ne sait rien, pas que tout va bien.
 type FilterResult struct {
-	Name     string
-	Answered bool
-	Blocked  bool
-	Past     bool // signalé, mais plus actif
-	BadKey   bool
+	Name      string
+	Answered  bool
+	Blocked   bool
+	Past      bool   // signalé, mais plus actif
+	Elsewhere bool   // signalé sur un site ouvert à tous, sans lien établi avec l'adresse
+	NoKey     bool   // pas consulté
+	Refused   string // motif du refus de la clé
+	Why       string // motif d'une absence de réponse, s'il est connu
 }
 
 // resolve interroge les DNS neutres dans l'ordre et rend la première réponse, ou nil.
@@ -98,13 +103,37 @@ func (c *Checker) resolve(ctx context.Context, name string, typ dnsmessage.Type)
 	return nil
 }
 
+// askFilter interroge un filtre, deux fois s'il le faut : une coupure brève ne doit pas priver d'un avis.
+func (c *Checker) askFilter(ctx context.Context, endpoint, host string) (a *dnsAnswer, why string) {
+	for range 2 {
+		try, cancel := context.WithTimeout(ctx, 5*time.Second)
+		var err error
+		a, err = queryDoH(try, c.client, endpoint, host, dnsmessage.TypeA)
+		cancel()
+		if answered(a) {
+			return a, ""
+		}
+		if u, isNet := errors.AsType[*url.Error](err); isNet && u.Timeout() {
+			why = "délai dépassé"
+		} else if isNet {
+			why = "connexion impossible"
+		} else if err != nil {
+			why = err.Error()
+		} else {
+			why = "erreur DNS " + strconv.Itoa(int(a.rcode))
+		}
+		c.client.CloseIdleConnections() // le second essai ne doit pas reprendre une connexion morte
+	}
+	return a, why
+}
+
 // gather lance toutes les requêtes en parallèle, puis lit le certificat une fois l'adresse connue.
 func (c *Checker) gather(ctx context.Context, t Target, link string) Facts {
 	f := Facts{Target: t, Now: time.Now(), Filters: make([]FilterResult, len(c.filters))}
 	filtered := make([]*dnsAnswer, len(c.filters))
 	var keys Keys
 	keys, f.KeysErr = c.keys()
-	var urlhaus, safe FilterResult
+	urlhaus, safe := FilterResult{Name: "URLhaus", NoKey: true}, FilterResult{Name: "Google Safe Browsing", NoKey: true}
 
 	var wg sync.WaitGroup
 	ask := func(dst **dnsAnswer, name string, typ dnsmessage.Type) {
@@ -118,7 +147,7 @@ func (c *Checker) gather(ctx context.Context, t Target, link string) Facts {
 	ask(&f.CAA, t.Domain, typeCAA)
 	ask(&f.DMARC, "_dmarc."+t.Domain, dnsmessage.TypeTXT)
 	for i, fl := range c.filters {
-		wg.Go(func() { filtered[i], _ = queryDoH(ctx, c.client, fl.url, t.Host, dnsmessage.TypeA) })
+		wg.Go(func() { filtered[i], f.Filters[i].Why = c.askFilter(ctx, fl.url, t.Host) })
 	}
 	if t.Shared == "" {
 		wg.Go(func() { f.Reg, f.RegErr = lookupRDAP(ctx, c.client, c.bootstrap, t.Domain) })
@@ -132,13 +161,9 @@ func (c *Checker) gather(ctx context.Context, t Target, link string) Facts {
 	wg.Wait()
 
 	for i, a := range filtered {
-		f.Filters[i] = FilterResult{Name: c.filters[i].name, Answered: answered(a), Blocked: blocked(f.A, a)}
+		f.Filters[i] = FilterResult{Name: c.filters[i].name, Answered: answered(f.A) && answered(a), Blocked: blocked(f.A, a), Why: f.Filters[i].Why}
 	}
-	for _, r := range []FilterResult{urlhaus, safe} {
-		if r.Name != "" {
-			f.Filters = append(f.Filters, r)
-		}
-	}
+	f.Filters = append(f.Filters, urlhaus, safe)
 	if i := slices.IndexFunc(f.addrs(), isPublic); i >= 0 {
 		ip := f.addrs()[i]
 		f.CertTried = true

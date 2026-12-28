@@ -35,6 +35,10 @@
 
 <main id="main" hidden>
   <ul id="findings"></ul>
+  <section id="lists" aria-labelledby="lists-title">
+    <h2 id="lists-title">Résultat de chaque liste</h2>
+    <table><thead><tr><th scope="col">Liste</th><th scope="col">Résultat</th></tr></thead><tbody id="list-rows"></tbody></table>
+  </section>
   <section id="page">
     <button id="follow" class="second">Ouvrir et analyser la page</button>
     <p id="follow-note">L'outil suit le lien jusqu'au bout et lit la page sans l'afficher. L'expéditeur pourra voir que le lien a été ouvert.</p>
@@ -74,6 +78,14 @@
       <button id="keys-close" type="button" class="link">Annuler</button>
     </div>
   </form>
+</dialog>
+<dialog id="confirm" aria-labelledby="confirm-title" aria-describedby="confirm-text">
+  <h2 id="confirm-title">Ouvrir cette page quand même ?</h2>
+  <p id="confirm-text">Ce site est déjà jugé dangereux. L'outil lit la page sans l'afficher ni exécuter son code, mais le site verra votre adresse IP et l'escroc pourra savoir que son lien a été ouvert.</p>
+  <div class="field">
+    <button id="confirm-no" class="second" autofocus>Ne pas ouvrir</button>
+    <button id="confirm-yes" class="link">Ouvrir et analyser</button>
+  </div>
 </dialog>
 <script src="app.js"></script>
 </body>

@@ -1,5 +1,23 @@
 # Notes de version
 
+## 1.2.0 (28 décembre 2026)
+
+### Nouveautés
+
+- **Résultat de chaque liste** : une section montre l'avis de Quad9, Cloudflare, DNS4EU, Control D, URLhaus et Google Safe Browsing : rien trouvé, signalé, pas de réponse, clé refusée ou pas de clé.
+- **Avertissement** avant d'ouvrir et d'analyser la page d'un site déjà jugé dangereux.
+- Une clé Google refusée est expliquée : clé fausse, API non activée ou clé restreinte.
+- Après l'enregistrement d'une clé, la vérification affichée est relancée.
+
+### Corrections
+
+- Un filtre qui ne répond pas est interrogé une seconde fois. S'il reste muet, le motif est affiché.
+- Une adresse refusée par Google n'est plus présentée comme une clé refusée.
+
+### Empreinte SHA-256
+
+`2ab2f081f88799b3419bfd9c51768069a7652f801607539d7ac21f78eeaca81d` DomaineChecker.exe
+
 ## 1.1.0 (28 décembre 2026)
 
 ### Nouveautés

@@ -78,6 +78,7 @@ L'analyse de la page passe par la même fonction `conclude`, et ne peut qu'aggra
 
 - `Follow` ne fait que lire : pas de script, pas d'image, pas d'affichage. Taille, durée et nombre de redirections sont limités.
 - `dialPublic` contrôle l'adresse IP à chaque connexion, redirections comprises.
+- `denied` distingue une clé refusée, une API non activée et une panne ; `listLine` affiche cet état pour chaque liste.
 - Les clés voyagent dans un en-tête, jamais dans l'adresse, et les redirections sont refusées pour ces appels.
 - Tout ce qui vient du DNS, du registre ou du certificat est non fiable : taille limitée, caractères de contrôle remplacés (`printable`), affichage par `textContent` et CSP stricte.
 - `isPublic` empêche un domaine piégé de faire contacter le réseau local.
