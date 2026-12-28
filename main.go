@@ -1,0 +1,47 @@
+// Domaine checker vérifie si un nom de domaine semble légitime. Voir docs/CODE.md.
+package main
+
+import (
+	"context"
+	"embed"
+	"io/fs"
+	"log"
+
+	"github.com/wailsapp/wails/v2"
+	"github.com/wailsapp/wails/v2/pkg/options"
+	"github.com/wailsapp/wails/v2/pkg/options/assetserver"
+)
+
+//go:embed frontend
+var frontend embed.FS
+
+// App expose une seule fonction à l'interface.
+type App struct {
+	ctx     context.Context
+	checker *Checker
+}
+
+// Check est appelée par app.js sous le nom window.go.main.App.Check.
+func (a *App) Check(input string) Report { return a.checker.Check(a.ctx, input) }
+
+func main() {
+	assets, err := fs.Sub(frontend, "frontend")
+	if err != nil {
+		log.Fatal(err)
+	}
+	app := &App{ctx: context.Background(), checker: newChecker()}
+	err = wails.Run(&options.App{
+		Title:            "Domaine checker",
+		Width:            1000,
+		Height:           780,
+		MinWidth:         480,
+		MinHeight:        520,
+		BackgroundColour: options.NewRGB(238, 241, 246),
+		AssetServer:      &assetserver.Options{Assets: assets},
+		OnStartup:        func(ctx context.Context) { app.ctx = ctx },
+		Bind:             []any{app},
+	})
+	if err != nil {
+		log.Fatal(err)
+	}
+}

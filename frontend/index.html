@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Domaine checker</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><path d="M12 11v6.5M12 6.5v.5"/></symbol>
+  <symbol id="i-warn" viewBox="0 0 24 24"><path d="M12 6v7.5M12 17v.5"/></symbol>
+  <symbol id="i-bad" viewBox="0 0 24 24"><path d="M7 7l10 10M17 7L7 17"/></symbol>
+  <symbol id="i-unknown" viewBox="0 0 24 24"><path d="M7 12h10"/></symbol>
+</svg>
+
+<header id="panel" data-verdict="idle">
+  <form id="form">
+    <label for="input">Nom de domaine ou lien à vérifier</label>
+    <div class="field">
+      <input id="input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="4096" placeholder="exemple.fr" aria-describedby="error" autofocus>
+      <button id="submit">Vérifier</button>
+    </div>
+    <p id="error" role="alert"></p>
+  </form>
+  <div id="result" aria-live="polite">
+    <p id="address"><span id="prefix">paypal.com.</span><strong id="domain">connexion-client.xyz</strong></p>
+    <p id="ascii" hidden></p>
+    <h1 id="headline">Seule la fin de l'adresse dit chez qui vous êtes</h1>
+    <p id="summary">Ici, le site n'a rien à voir avec PayPal. Collez une adresse reçue par e-mail ou SMS : l'outil isole le vrai domaine et vérifie s'il est fiable.</p>
+  </div>
+</header>
+
+<main id="main" hidden>
+  <ul id="findings"></ul>
+  <details id="records">
+    <summary>Enregistrements DNS</summary>
+    <table><thead><tr><th scope="col">Type</th><th scope="col">Valeur</th></tr></thead><tbody id="rows"></tbody></table>
+  </details>
+</main>
+<script src="app.js"></script>
+</body>
+</html>

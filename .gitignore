@@ -1,0 +1,4 @@
+*.exe
+*.syso
+testdata/
+code-source.zip
