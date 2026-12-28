@@ -100,9 +100,10 @@ func TestLists(t *testing.T) {
 	}{
 		{"evil.com", `{"query_status":"ok","urls":[{"url_status":"offline"},{"url_status":"online"}]}`, 200, FilterResult{Name: "URLhaus", Answered: true, Blocked: true, Past: true}},
 		{"evil.com", `{"query_status":"ok","urls":[{"url_status":"offline"}]}`, 200, FilterResult{Name: "URLhaus", Answered: true, Past: true}},
-		{"github.com", `{"query_status":"ok","urls":[{"url_status":"online"}]}`, 200, FilterResult{Name: "URLhaus", Answered: true}},
+		{"github.com", `{"query_status":"ok","urls":[{"url_status":"online"}]}`, 200, FilterResult{Name: "URLhaus", Answered: true, Elsewhere: true}},
 		{"evil.com", `{"query_status":"no_results"}`, 200, FilterResult{Name: "URLhaus", Answered: true}},
-		{"evil.com", `{"query_status":"unknown_auth_key"}`, 403, FilterResult{Name: "URLhaus", BadKey: true}},
+		{"evil.com", `{"query_status":"unknown_auth_key"}`, 403, FilterResult{Name: "URLhaus", Refused: "Clé refusée par le service"}},
+		{"evil.com", `{"error":"Unauthorized"}`, 401, FilterResult{Name: "URLhaus", Refused: "Clé refusée par le service"}},
 		{"evil.com", `panne`, 200, FilterResult{Name: "URLhaus"}},
 	} {
 		answer, status = x.answer, x.status
@@ -115,6 +116,44 @@ func TestLists(t *testing.T) {
 		answer, status = a, 200
 		if got := c.askSafeBrowsing(context.Background(), "https://evil.com/", "cle"); !got.Answered || got.Blocked != want {
 			t.Errorf("Safe Browsing %s : %+v", a, got)
+		}
+	}
+	for _, x := range []struct {
+		answer string
+		status int
+		want   string
+	}{
+		{`{"error":{"details":[{"reason":"API_KEY_INVALID"}]}}`, 400, "Clé refusée"},
+		{`{"error":{"details":[{"reason":"SERVICE_DISABLED"}]}}`, 403, "pas activée"},
+		{`{"error":{"details":[{"reason":"API_KEY_SERVICE_BLOCKED"}]}}`, 403, "restrictions"},
+		{`{"error":{"status":"INVALID_ARGUMENT"}}`, 400, ""},
+		{`{}`, 429, ""},
+	} {
+		answer, status = x.answer, x.status
+		got := c.askSafeBrowsing(context.Background(), "https://evil.com/", "cle")
+		if got.Answered || (got.Refused == "") != (x.want == "") || !strings.Contains(got.Refused, x.want) {
+			t.Errorf("Safe Browsing %s : %+v", x.answer, got)
+		}
+	}
+}
+
+func TestListLine(t *testing.T) {
+	for _, x := range []struct {
+		r           FilterResult
+		err         error
+		level, text string
+	}{
+		{FilterResult{Answered: true}, nil, ok, "Rien trouvé"},
+		{FilterResult{Answered: true, Blocked: true, Past: true}, nil, bad, "malveillant"},
+		{FilterResult{Answered: true, Past: true}, nil, warn, "passé"},
+		{FilterResult{Answered: true, Elsewhere: true}, nil, info, "sans lien établi"},
+		{FilterResult{NoKey: true}, nil, unknown, "pas de clé"},
+		{FilterResult{NoKey: true}, io.EOF, unknown, "illisible"},
+		{FilterResult{Refused: "Clé refusée"}, nil, unknown, "Clé refusée"},
+		{FilterResult{}, nil, unknown, "Pas de réponse"},
+	} {
+		if got := listLine(x.r, x.err); got.Level != x.level || !strings.Contains(got.Detail, x.text) {
+			t.Errorf("%+v : %+v", x.r, got)
 		}
 	}
 }

@@ -45,12 +45,16 @@ h1 { font-size: 32px; line-height: 1.25; font-weight: 650; margin-top: 24px; }
 main { padding: 12px clamp(20px, 5vw, 56px) 40px; }
 #findings { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); column-gap: 48px; }
 #findings li { display: grid; grid-template-columns: 28px 1fr; align-content: start; gap: 0 14px; padding: 18px 0; border-bottom: 1px solid var(--line); }
-#findings svg { width: 28px; height: 28px; padding: 4px; border-radius: 50%; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; background: var(--neutral); }
-#findings .ok svg { background: var(--safe); }
-#findings .warn svg { background: var(--caution); stroke: var(--ink); }
-#findings .bad svg { background: var(--danger); }
+#findings svg, #lists svg { width: 28px; height: 28px; padding: 4px; border-radius: 50%; fill: none; stroke: #fff; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; background: var(--neutral); }
+#findings .ok svg, #lists .ok svg { background: var(--safe); }
+#findings .warn svg, #lists .warn svg { background: var(--caution); stroke: var(--ink); }
+#findings .bad svg, #lists .bad svg { background: var(--danger); }
 h2 { font-size: 18px; line-height: 28px; font-weight: 650; }
 #findings p { grid-column: 2; color: var(--muted); overflow-wrap: anywhere; }
+
+#lists { margin-top: 28px; }
+#lists th:first-child, #lists td:first-child { width: 40%; }
+#lists svg { width: 22px; height: 22px; margin-right: 10px; vertical-align: -5px; }
 
 #page { margin-top: 28px; }
 #follow-note, #subs-note, .hint { color: var(--muted); max-width: 66ch; margin-top: 8px; }

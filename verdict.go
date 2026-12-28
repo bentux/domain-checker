@@ -38,6 +38,7 @@ type Report struct {
 	Headline string    `json:"headline"`
 	Summary  string    `json:"summary"`
 	Findings []Finding `json:"findings"`
+	Lists    []Finding `json:"lists"` // l'avis de chaque liste, une par ligne
 	Records  []Record  `json:"records"`
 }
 
@@ -46,7 +47,7 @@ const day = 24 * time.Hour
 // judge transforme les observations en rapport. Fonction pure : ni réseau, ni horloge.
 func judge(f Facts) Report {
 	t := f.Target
-	r := Report{Domain: toUnicode(t.Domain), Prefix: toUnicode(strings.TrimSuffix(t.Host, t.Domain)), Findings: []Finding{}, Records: []Record{}}
+	r := Report{Domain: toUnicode(t.Domain), Prefix: toUnicode(strings.TrimSuffix(t.Host, t.Domain)), Findings: []Finding{}, Lists: []Finding{}, Records: []Record{}}
 	if r.Prefix+r.Domain != t.Host {
 		r.Ascii = t.Host
 	}
@@ -70,12 +71,16 @@ func judge(f Facts) Report {
 	// Réputation
 	var blockers, past, silent []string
 	for _, x := range f.Filters {
+		r.Lists = append(r.Lists, listLine(x, f.KeysErr))
+		if x.NoKey {
+			continue
+		}
 		if x.Blocked {
 			blockers = append(blockers, x.Name)
 		} else if x.Past {
 			past = append(past, x.Name)
-		} else if x.BadKey {
-			add(info, "Clé "+x.Name+" refusée", "Corrigez-la dans « Listes supplémentaires ». Les autres contrôles ont eu lieu.")
+		} else if x.Refused != "" {
+			add(info, x.Name+" non consulté", x.Refused+". Les autres contrôles ont eu lieu.")
 		} else if !x.Answered {
 			silent = append(silent, x.Name)
 		}
@@ -324,6 +329,27 @@ func plural(n int, one, many string) string {
 		return many
 	}
 	return one
+}
+
+// listLine résume l'avis d'une seule liste, y compris quand elle n'a rien pu dire.
+func listLine(x FilterResult, keysErr error) Finding {
+	switch {
+	case x.Blocked:
+		return Finding{bad, x.Name, "Signalé comme malveillant"}
+	case x.Past:
+		return Finding{warn, x.Name, "Signalé par le passé, plus en ligne"}
+	case x.Elsewhere:
+		return Finding{info, x.Name, "Des fichiers signalés sur ce site, sans lien établi avec cette adresse"}
+	case x.NoKey && keysErr != nil:
+		return Finding{unknown, x.Name, "Non consulté : clé enregistrée illisible"}
+	case x.NoKey:
+		return Finding{unknown, x.Name, "Non consulté : pas de clé enregistrée"}
+	case x.Refused != "":
+		return Finding{unknown, x.Name, x.Refused}
+	case !x.Answered:
+		return Finding{unknown, x.Name, "Pas de réponse"}
+	}
+	return Finding{ok, x.Name, "Rien trouvé"}
 }
 
 // googleNote : mention exigée par les conditions de Safe Browsing.

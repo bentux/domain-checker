@@ -81,11 +81,13 @@ type Facts struct {
 
 // FilterResult est l'avis d'un filtre. Answered faux signifie qu'on ne sait rien, pas que tout va bien.
 type FilterResult struct {
-	Name     string
-	Answered bool
-	Blocked  bool
-	Past     bool // signalé, mais plus actif
-	BadKey   bool
+	Name      string
+	Answered  bool
+	Blocked   bool
+	Past      bool   // signalé, mais plus actif
+	Elsewhere bool   // signalé sur un site ouvert à tous, sans lien établi avec l'adresse
+	NoKey     bool   // pas consulté
+	Refused   string // motif du refus de la clé
 }
 
 // resolve interroge les DNS neutres dans l'ordre et rend la première réponse, ou nil.
@@ -104,7 +106,7 @@ func (c *Checker) gather(ctx context.Context, t Target, link string) Facts {
 	filtered := make([]*dnsAnswer, len(c.filters))
 	var keys Keys
 	keys, f.KeysErr = c.keys()
-	var urlhaus, safe FilterResult
+	urlhaus, safe := FilterResult{Name: "URLhaus", NoKey: true}, FilterResult{Name: "Google Safe Browsing", NoKey: true}
 
 	var wg sync.WaitGroup
 	ask := func(dst **dnsAnswer, name string, typ dnsmessage.Type) {
@@ -132,13 +134,9 @@ func (c *Checker) gather(ctx context.Context, t Target, link string) Facts {
 	wg.Wait()
 
 	for i, a := range filtered {
-		f.Filters[i] = FilterResult{Name: c.filters[i].name, Answered: answered(a), Blocked: blocked(f.A, a)}
+		f.Filters[i] = FilterResult{Name: c.filters[i].name, Answered: answered(f.A) && answered(a), Blocked: blocked(f.A, a)}
 	}
-	for _, r := range []FilterResult{urlhaus, safe} {
-		if r.Name != "" {
-			f.Filters = append(f.Filters, r)
-		}
-	}
+	f.Filters = append(f.Filters, urlhaus, safe)
 	if i := slices.IndexFunc(f.addrs(), isPublic); i >= 0 {
 		ip := f.addrs()[i]
 		f.CertTried = true

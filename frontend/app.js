@@ -60,6 +60,13 @@ function show(r) {
   $("ascii").hidden = !r.ascii;
   $("ascii").textContent = "Forme technique : " + r.ascii;
   setFindings(r.findings);
+  $("list-rows").replaceChildren(...r.lists.map((x) => {
+    const tr = row(x.title, "");
+    tr.className = x.level;
+    tr.lastChild.append(icon(x.level), x.detail);
+    return tr;
+  }));
+  $("lists").hidden = !r.lists.length;
   $("rows").replaceChildren(...r.records.map((x) => row(x.type, x.value)));
   $("records").hidden = !r.records.length;
   $("main").hidden = !r.findings.length && !r.records.length;
@@ -173,6 +180,11 @@ $("keys-form").addEventListener("submit", async (event) => {
   try {
     await window.go.main.App.SaveKeys({ urlhaus: $("key-urlhaus").value, safeBrowsing: $("key-google").value });
     $("keys").close();
+    // Relance la vérification affichée : le résultat des nouvelles clés se voit tout de suite.
+    if (checked.input) {
+      $("input").value = checked.input;
+      $("form").requestSubmit();
+    }
   } catch (e) {
     $("keys-error").textContent = String(e);
   }

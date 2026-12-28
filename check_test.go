@@ -122,7 +122,9 @@ func TestVerdict(t *testing.T) {
 		"mot courant ancien":   {"orange-county.com", "safe", func(f *Facts) {}},
 		"mot courant récent":   {"orange-county.com", "caution", young},
 		"filtres muets":        {"exemple.fr", "caution", func(f *Facts) { f.Filters[0].Answered = false; f.Filters[1].Answered = false }},
-		"clé refusée":          {"exemple.fr", "safe", func(f *Facts) { f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", BadKey: true}) }},
+		"clé refusée": {"exemple.fr", "safe", func(f *Facts) {
+			f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", Refused: "Clé refusée par le service"})
+		}},
 		"signalé autrefois": {"exemple.fr", "caution", func(f *Facts) {
 			f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", Answered: true, Past: true})
 		}},
