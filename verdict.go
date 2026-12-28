@@ -346,6 +346,8 @@ func listLine(x FilterResult, keysErr error) Finding {
 		return Finding{unknown, x.Name, "Non consulté : pas de clé enregistrée"}
 	case x.Refused != "":
 		return Finding{unknown, x.Name, x.Refused}
+	case !x.Answered && x.Why != "":
+		return Finding{unknown, x.Name, "Pas de réponse : " + x.Why}
 	case !x.Answered:
 		return Finding{unknown, x.Name, "Pas de réponse"}
 	}

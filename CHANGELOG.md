@@ -9,13 +9,14 @@
 - Une clé Google refusée est expliquée : clé fausse, API non activée ou clé restreinte.
 - Après l'enregistrement d'une clé, la vérification affichée est relancée.
 
-### Correction
+### Corrections
 
+- Un filtre qui ne répond pas est interrogé une seconde fois. S'il reste muet, le motif est affiché.
 - Une adresse refusée par Google n'est plus présentée comme une clé refusée.
 
 ### Empreinte SHA-256
 
-`0e9ca907fc2db968bcb2af676d16a809fb75827d088b2c9dea9068ee12cdd29c` DomaineChecker.exe
+`2ab2f081f88799b3419bfd9c51768069a7652f801607539d7ac21f78eeaca81d` DomaineChecker.exe
 
 ## 1.1.0 (28 décembre 2026)
 

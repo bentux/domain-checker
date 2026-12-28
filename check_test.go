@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -192,6 +193,14 @@ func TestCheckEndToEnd(t *testing.T) {
 	mux.Handle("/dns", dns(""))
 	mux.Handle("/nx", dns("nx"))
 	mux.Handle("/zero", dns("zero"))
+	var calls atomic.Int32
+	mux.HandleFunc("/flaky", func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1)%2 == 1 {
+			http.Error(w, "panne", 503)
+			return
+		}
+		dns("nx")(w, r)
+	})
 	srv := httptest.NewTLSServer(mux)
 	defer srv.Close()
 	mux.HandleFunc("/boot", func(w http.ResponseWriter, r *http.Request) {
@@ -209,7 +218,7 @@ func TestCheckEndToEnd(t *testing.T) {
 	c.dialCert = func(context.Context, string, netip.Addr) (*x509.Certificate, error) {
 		return &x509.Certificate{NotAfter: time.Now().Add(day)}, nil
 	}
-	for _, f := range []string{"/nx", "/zero"} {
+	for _, f := range []string{"/nx", "/zero", "/flaky"} {
 		c.filters = []filter{{"Filtre", srv.URL + f}}
 		if r := c.Check(context.Background(), "evil.com"); r.Verdict != "danger" {
 			t.Errorf("%s : %s", f, r.Verdict)
@@ -224,6 +233,19 @@ func TestCheckEndToEnd(t *testing.T) {
 				t.Errorf("enregistrement absent : %v dans %v", want, r.Records)
 			}
 		}
+	}
+}
+
+func TestAskFilterWhy(t *testing.T) {
+	srv := httptest.NewTLSServer(http.NotFoundHandler())
+	c := newChecker()
+	c.client.Transport = srv.Client().Transport
+	if a, why := c.askFilter(context.Background(), srv.URL, "a.com"); a != nil || why != "DNS : HTTP 404" {
+		t.Error(a, why)
+	}
+	srv.Close()
+	if a, why := c.askFilter(context.Background(), srv.URL, "a.com"); a != nil || why != "connexion impossible" {
+		t.Error(a, why)
 	}
 }
 
