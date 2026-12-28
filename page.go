@@ -204,23 +204,23 @@ func (p *Page) baseOf(u *url.URL) *url.URL {
 // judgePage transforme la page d'arrivée en constats. u est son adresse, t son domaine.
 func judgePage(p Page, u *url.URL, t Target) []Finding {
 	out := []Finding{}
-	add := func(level, title, detail string) { out = append(out, Finding{level, title, detail}) }
+	add := func(level string, title, detail Text) { out = append(out, Finding{level, title, detail}) }
 	if p.File != "" {
-		add(warn, "Le lien télécharge un fichier", "« "+p.File+" ». N'ouvrez ce fichier que si vous l'attendiez et connaissez son expéditeur.")
+		add(warn, tr("Le lien télécharge un fichier", "The link downloads a file"), tr("« %s ». N'ouvrez ce fichier que si vous l'attendiez et connaissez son expéditeur.", "“%s”. Open this file only if you were expecting it and know who sent it.", p.File))
 		return out
 	}
 	if p.Status >= 400 {
-		add(info, "La page répond par une erreur", "Code "+strconv.Itoa(p.Status)+". Le site peut aussi refuser les outils automatiques, donc son contenu n'a pas pu être jugé.")
+		add(info, tr("La page répond par une erreur", "The page returns an error"), tr("Code %d. Le site peut aussi refuser les outils automatiques, donc son contenu n'a pas pu être jugé.", "Code %d. The site may also refuse automated tools, so its content could not be judged.", p.Status))
 	}
 	secret := p.asksSecret()
-	what := "un identifiant"
+	what := tr("un identifiant", "a login")
 	if p.Password {
-		what = "un mot de passe"
+		what = tr("un mot de passe", "a password")
 	}
 	if p.Card {
-		what = "un numéro de carte"
+		what = tr("un numéro de carte", "a card number")
 		if p.Password {
-			what = "un mot de passe et un numéro de carte"
+			what = tr("un mot de passe et un numéro de carte", "a password and a card number")
 		}
 	}
 	owner, official := isOfficial(t)
@@ -229,7 +229,7 @@ func judgePage(p Page, u *url.URL, t Target) []Finding {
 		for _, a := range p.Actions {
 			dest, err := resolve(p.baseOf(u), a)
 			if err != nil {
-				add(warn, "Destination illisible", "La page demande "+what+" et l'envoie vers une adresse mal formée.")
+				add(warn, tr("Destination illisible", "Unreadable destination"), tr("La page demande %s et l'envoie vers une adresse mal formée.", "The page asks for %s and sends it to a malformed address.", what))
 				continue
 			}
 			if dest.Scheme != "http" && dest.Scheme != "https" {
@@ -237,36 +237,36 @@ func judgePage(p Page, u *url.URL, t Target) []Finding {
 			}
 			d, err := parseTarget(dest.String())
 			if err != nil {
-				add(bad, "Vos données partiraient vers une adresse IP", "La page demande "+what+" et l'envoie vers "+printable(dest.Host)+".")
+				add(bad, tr("Vos données partiraient vers une adresse IP", "Your data would go to an IP address"), tr("La page demande %s et l'envoie vers %s.", "The page asks for %s and sends it to %s.", what, printable(dest.Host)))
 			} else if to, known := isOfficial(d); d.Domain != t.Domain && !(official && known && to == owner) {
-				add(warn, "Vos données partiraient vers un autre site", "La page demande "+what+" et l'envoie vers "+toUnicode(d.Domain)+".")
+				add(warn, tr("Vos données partiraient vers un autre site", "Your data would go to another site"), tr("La page demande %s et l'envoie vers %s.", "The page asks for %s and sends it to %s.", what, toUnicode(d.Domain)))
 			} else if dest.Scheme == "http" {
-				add(bad, "Vos données partiraient sans protection", "La page demande "+what+" et l'envoie sans chiffrement.")
+				add(bad, tr("Vos données partiraient sans protection", "Your data would be sent unprotected"), tr("La page demande %s et l'envoie sans chiffrement.", "The page asks for %s and sends it unencrypted.", what))
 			}
 		}
 		if u.Scheme == "http" {
-			add(bad, "Saisie sans protection", "La page demande "+what+" sur une connexion non chiffrée.")
+			add(bad, tr("Saisie sans protection", "Unprotected form"), tr("La page demande %s sur une connexion non chiffrée.", "The page asks for %s over an unencrypted connection.", what))
 		}
 	}
 	switch {
 	// Un titre seul ne suffit pas à accuser : revendeurs et connexions d'entreprise citent aussi des marques.
 	case b != nil && !official && secret && !b.common && (t.Shared != "" || findImitation(t) != nil):
-		add(bad, "La page se fait passer pour "+b.name, "Son titre cite "+b.name+" et elle demande "+what+", mais l'adresse officielle est "+b.domains[0]+".")
+		add(bad, tr("La page se fait passer pour %s", "The page impersonates %s", b.name), tr("Son titre cite %s et elle demande %s, mais l'adresse officielle est %s.", "Its title mentions %s and it asks for %s, but the official address is %s.", b.name, what, b.domains[0]))
 	// Une page courte qui ne demande que l'e-mail est souvent la première étape d'un hameçonnage.
 	case b != nil && !official && (secret || p.Login && p.Text < 1500):
-		add(warn, "La page cite "+b.name+" et demande "+what, "L'adresse officielle de cette marque est "+b.domains[0]+".")
+		add(warn, tr("La page cite %s et demande %s", "The page mentions %s and asks for %s", b.name, what), tr("L'adresse officielle de cette marque est %s.", "This brand's official address is %s.", b.domains[0]))
 	case b != nil && !official:
-		add(info, "La page cite "+b.name, "Ce n'est pas son site officiel ("+b.domains[0]+"). C'est courant dans un article ou chez un revendeur.")
+		add(info, tr("La page cite %s", "The page mentions %s", b.name), tr("Ce n'est pas son site officiel (%s). C'est courant dans un article ou chez un revendeur.", "This is not its official site (%s). That is common in an article or on a reseller's site.", b.domains[0]))
 	case secret && t.Shared != "":
-		add(warn, "Saisie sur une plateforme ouverte à tous", "La page demande "+what+", alors que n'importe qui a pu la créer.")
+		add(warn, tr("Saisie sur une plateforme ouverte à tous", "Form on a platform open to anyone"), tr("La page demande %s, alors que n'importe qui a pu la créer.", "The page asks for %s, yet anyone could have created it.", what))
 	case secret:
-		add(info, "La page demande "+what, "C'est normal si vous connaissez ce site et l'avez ouvert vous-même.")
+		add(info, tr("La page demande %s", "The page asks for %s", what), tr("C'est normal si vous connaissez ce site et l'avez ouvert vous-même.", "This is normal if you know this site and opened it yourself."))
 	case p.Status < 400 && (p.Partial || p.Scripts && p.Text < 200):
-		add(unknown, "Page analysée en partie", "Une partie de son contenu n'est pas lisible sans l'ouvrir vraiment, ce que l'outil évite par sécurité.")
+		add(unknown, tr("Page analysée en partie", "Page partly analyzed"), tr("Une partie de son contenu n'est pas lisible sans l'ouvrir vraiment, ce que l'outil évite par sécurité.", "Part of its content cannot be read without really opening it, which this tool avoids for safety."))
 	case p.Status < 400 && p.Scripts:
-		add(info, "Rien de suspect repéré dans la page", "Elle contient du code que l'outil n'exécute pas : une demande de mot de passe pourrait n'apparaître qu'à l'ouverture.")
+		add(info, tr("Rien de suspect repéré dans la page", "Nothing suspicious spotted on the page"), tr("Elle contient du code que l'outil n'exécute pas : une demande de mot de passe pourrait n'apparaître qu'à l'ouverture.", "It contains code that this tool does not run: a password request might only appear once it is opened."))
 	case p.Status < 400:
-		add(ok, "Rien de suspect dans la page", "Aucune demande de mot de passe ou de carte, aucune marque usurpée repérée.")
+		add(ok, tr("Rien de suspect dans la page", "Nothing suspicious on the page"), tr("Aucune demande de mot de passe ou de carte, aucune marque usurpée repérée.", "No request for a password or card, and no impersonated brand found."))
 	}
 	return out
 }

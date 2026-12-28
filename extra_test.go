@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFollow(t *testing.T) {
@@ -46,10 +47,10 @@ func TestFollow(t *testing.T) {
 	}
 	got := c.Follow(context.Background(), "hxxp://lien[.]fr/a")
 	want := []string{"http://lien.fr/a", "http://cible.com/b", "http://cible.com/meta", "http://cible.com/fin?x=1"}
-	if !reflect.DeepEqual(got.Steps, want) || !got.Moved || got.Verdict != "danger" || got.Error != "" {
+	if !reflect.DeepEqual(got.Steps, want) || !got.Moved || got.Verdict != "danger" || got.Error != (Text{}) {
 		t.Errorf("%+v", got)
 	}
-	if r := c.Follow(context.Background(), "http://lien.fr/boucle"); len(r.Steps) != maxHops || r.Error == "" || r.Moved {
+	if r := c.Follow(context.Background(), "http://lien.fr/boucle"); len(r.Steps) != maxHops || r.Error == (Text{}) || r.Moved {
 		t.Errorf("boucle : %+v", r)
 	}
 	if r := c.Follow(context.Background(), "http://paypal-aide.fr/attente"); r.Verdict != "danger" {
@@ -103,8 +104,8 @@ func TestLists(t *testing.T) {
 		{"evil.com", `{"query_status":"ok","urls":[{"url_status":"offline"}]}`, 200, FilterResult{Name: "URLhaus", Answered: true, Past: true}},
 		{"github.com", `{"query_status":"ok","urls":[{"url_status":"online"}]}`, 200, FilterResult{Name: "URLhaus", Answered: true, Elsewhere: true}},
 		{"evil.com", `{"query_status":"no_results"}`, 200, FilterResult{Name: "URLhaus", Answered: true}},
-		{"evil.com", `{"query_status":"unknown_auth_key"}`, 403, FilterResult{Name: "URLhaus", Refused: "Clé refusée par le service"}},
-		{"evil.com", `{"error":"Unauthorized"}`, 401, FilterResult{Name: "URLhaus", Refused: "Clé refusée par le service"}},
+		{"evil.com", `{"query_status":"unknown_auth_key"}`, 403, FilterResult{Name: "URLhaus", Refused: tr("Clé refusée par le service", "Key rejected by the service")}},
+		{"evil.com", `{"error":"Unauthorized"}`, 401, FilterResult{Name: "URLhaus", Refused: tr("Clé refusée par le service", "Key rejected by the service")}},
 		{"evil.com", `panne`, 200, FilterResult{Name: "URLhaus"}},
 	} {
 		answer, status = x.answer, x.status
@@ -132,7 +133,7 @@ func TestLists(t *testing.T) {
 	} {
 		answer, status = x.answer, x.status
 		got := c.askSafeBrowsing(context.Background(), "https://evil.com/", "cle")
-		if got.Answered || (got.Refused == "") != (x.want == "") || !strings.Contains(got.Refused, x.want) {
+		if got.Answered || (got.Refused == Text{}) != (x.want == "") || !strings.Contains(got.Refused.FR, x.want) {
 			t.Errorf("Safe Browsing %s : %+v", x.answer, got)
 		}
 	}
@@ -150,11 +151,11 @@ func TestListLine(t *testing.T) {
 		{FilterResult{Answered: true, Elsewhere: true}, nil, info, "sans lien établi"},
 		{FilterResult{NoKey: true}, nil, unknown, "pas de clé"},
 		{FilterResult{NoKey: true}, io.EOF, unknown, "illisible"},
-		{FilterResult{Refused: "Clé refusée"}, nil, unknown, "Clé refusée"},
+		{FilterResult{Refused: same("Clé refusée")}, nil, unknown, "Clé refusée"},
 		{FilterResult{}, nil, unknown, "Pas de réponse"},
-		{FilterResult{Why: "délai dépassé"}, nil, unknown, "Pas d'avis : délai dépassé"},
+		{FilterResult{Why: same("délai dépassé")}, nil, unknown, "Pas d'avis : délai dépassé"},
 	} {
-		if got := listLine(x.r, x.err); got.Level != x.level || !strings.Contains(got.Detail, x.text) {
+		if got := listLine(x.r, x.err); got.Level != x.level || !strings.Contains(got.Detail.FR, x.text) {
 			t.Errorf("%+v : %+v", x.r, got)
 		}
 	}
@@ -200,6 +201,34 @@ func TestKeysRenamed(t *testing.T) {
 	put("ancienne") // une ancienne version relancée ne doit pas écraser les nouvelles clés
 	if k, err := loadKeys(); err != nil || k.URLhaus != "nouvelle" {
 		t.Error(k, err)
+	}
+}
+
+// bilingual vérifie que chaque texte existe dans les deux langues, sans valeur oubliée ni français dans l'anglais.
+func bilingual(t *testing.T, name string, list []Finding, more ...Text) {
+	t.Helper()
+	for _, f := range list {
+		more = append(more, f.Title, f.Detail)
+	}
+	for _, x := range more {
+		if x.FR == "" || x.EN == "" || strings.Contains(x.FR+x.EN, "%") || strings.ContainsAny(x.EN, "«»éèêàç") {
+			t.Errorf("%s : %+v", name, x)
+		}
+	}
+}
+
+func TestText(t *testing.T) {
+	if got := tr("%s et %[2]d", "%[2]d and %[1]s", tr("un", "one"), 2); got != (Text{"un et 2", "2 and one"}) {
+		t.Error(got)
+	}
+	if got := date(time.Date(2026, 8, 1, 0, 0, 0, 0, time.UTC)); got != (Text{"1er août 2026", "1 August 2026"}) {
+		t.Error(got)
+	}
+	if got := join([]string{"a", "b", "c"}); got != (Text{"a, b et c", "a, b and c"}) {
+		t.Error(got)
+	}
+	if textOf(nil) != (Text{}) || textOf(errInput) != errInput || textOf(io.EOF) != same("EOF") {
+		t.Error("textOf")
 	}
 }
 
@@ -253,6 +282,8 @@ func TestJudgePage(t *testing.T) {
 		p.parse(strings.NewReader(c.body))
 		if got := judgePage(p, u, tg); len(got) == 0 || got[0].Level != c.want {
 			t.Errorf("%s : %+v, attendu %s", name, got, c.want)
+		} else {
+			bilingual(t, name, got)
 		}
 	}
 }

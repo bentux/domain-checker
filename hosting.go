@@ -12,7 +12,10 @@ import (
 )
 
 // Hosting est le réseau qui annonce l'adresse IP, d'après Team Cymru.
-type Hosting struct{ Name, Country string }
+type Hosting struct {
+	Name    string
+	Country Text
+}
 
 // lookupHosting passe par le DNS chiffré : numéro de réseau de l'adresse, puis nom de ce réseau.
 func (c *Checker) lookupHosting(ctx context.Context, ip netip.Addr) *Hosting {
@@ -33,9 +36,9 @@ func (c *Checker) lookupHosting(ctx context.Context, ip netip.Addr) *Hosting {
 	if i := strings.LastIndex(name, ", "); i > 0 && len(name)-i == 4 {
 		name = name[:i]
 	}
-	h := &Hosting{Name: name, Country: origin[2]}
+	h := &Hosting{Name: name, Country: same(origin[2])}
 	if reg, err := language.ParseRegion(origin[2]); err == nil {
-		h.Country = display.French.Regions().Name(reg)
+		h.Country = Text{display.French.Regions().Name(reg), display.English.Regions().Name(reg)}
 	}
 	return h
 }

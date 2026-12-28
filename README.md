@@ -1,22 +1,23 @@
 # Domain checker
 
-Colle un nom de domaine ou un lien : l'outil dit s'il semble légitime, et pourquoi.
+Paste a domain name or a link: the tool tells you whether it looks legitimate, and why.
 
-- **Lancer** : double-clic sur `DomainChecker.exe` (Windows 10 ou 11, 64 bits). Rien à installer.
-- **Compiler** : `./build.sh`. **Tester** : `go test .`
+- **Run**: double-click `DomainChecker.exe` (Windows 10 or 11, 64-bit). Nothing to install.
+- **Language**: French or English, at the top right of the window. The first launch follows the Windows language.
+- **Build**: `./build.sh`. **Test**: `go test .`
 
-## Ce qui est contacté
+## What it contacts
 
-À chaque vérification, le domaine est envoyé à Cloudflare, Google (en secours), DNS4EU, Control D et au registre de l'extension.
-L'adresse IP du site est envoyée à Team Cymru, par DNS. L'outil ouvre aussi une connexion HTTPS vers le site pour lire son certificat.
+For each check, the domain is sent to Cloudflare, Google (as a fallback), DNS4EU, Control D and the registry of its extension.
+The site's IP address is sent to Team Cymru, over DNS. The tool also opens an HTTPS connection to the site to read its certificate.
 
-Seulement si vous le demandez :
+Only if you ask for it:
 
-- **Ouvrir et analyser la page** suit le lien et lit la page d'arrivée, sans l'afficher ni exécuter son code. L'expéditeur peut voir que le lien a été ouvert.
-- **Sous-domaines** interroge Cert Spotter et crt.sh.
-- **Listes supplémentaires** ajoute URLhaus et Google Safe Browsing, avec vos propres clés gratuites. Elles sont enregistrées en clair dans `%APPDATA%\DomainChecker\cles.json` et ne sont jamais dans l'exe.
+- **Open and analyze the page** follows the link and reads the final page, without displaying it or running its code. The sender may see that the link was opened.
+- **Subdomains** queries Cert Spotter and crt.sh.
+- **Extra lists** adds URLhaus and Google Safe Browsing, with your own free keys. They are saved in plain text in `%APPDATA%\DomainChecker\cles.json` and are never in the exe.
 
-WebView2 garde ses fichiers dans `%APPDATA%\DomainChecker.exe`.
+WebView2 keeps its files in `%APPDATA%\DomainChecker.exe`, including the chosen language.
 
-Le fonctionnement interne est décrit dans [docs/CODE.md](docs/CODE.md), les versions dans [CHANGELOG.md](CHANGELOG.md).
-Police Atkinson Hyperlegible Next, licence OFL (`frontend/atkinson-LICENSE.txt`).
+The inner workings are described in [docs/CODE.md](docs/CODE.md) and the versions in [CHANGELOG.md](CHANGELOG.md).
+Font: Atkinson Hyperlegible Next, OFL license (`frontend/atkinson-LICENSE.txt`).

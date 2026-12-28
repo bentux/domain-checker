@@ -100,9 +100,14 @@ var brands = func() (out []brand) {
 
 // Imitation : strong = même un domaine ancien reste suspect ; sinon il peut s'agir d'un homonyme.
 type Imitation struct {
-	Brand, Official, How string
-	Strong               bool
-	Weak                 bool // la marque est aussi un mot courant
+	Brand, Official string
+	How             Text
+	Strong          bool
+	Weak            bool // la marque est aussi un mot courant
+}
+
+func (im *Imitation) text() Text {
+	return tr("Ressemble à %s : %s. L'adresse officielle est %s.", "Resembles %s: %s. The official address is %s.", im.Brand, im.How, im.Official)
 }
 
 // isOfficial dit si l'adresse appartient à une marque de la liste, et laquelle.
@@ -130,7 +135,7 @@ func findImitation(t Target) *Imitation {
 		for _, d := range b.domains {
 			// Une extension de marque (« .orange ») seule ne prouve rien.
 			if strings.Contains(d, ".") && strings.Contains(sub, "."+d+".") {
-				return &Imitation{Brand: b.name, Official: b.domains[0], How: "l'adresse officielle « " + d + " » est placée au début pour tromper", Strong: true}
+				return &Imitation{Brand: b.name, Official: b.domains[0], How: tr("l'adresse officielle « %s » est placée au début pour tromper", "the official address “%s” is placed at the start to deceive", d), Strong: true}
 			}
 		}
 	}
@@ -146,15 +151,15 @@ func findImitation(t Target) *Imitation {
 
 // matchLabel compare une partie du nom aux marques ; hosted = sous-domaine ou page hébergée.
 func matchLabel(label string, hosted bool) *Imitation {
-	hit := func(b brand, how string, strong bool) *Imitation {
+	hit := func(b brand, how Text, strong bool) *Imitation {
 		return &Imitation{Brand: b.name, Official: b.domains[0], How: how, Strong: strong, Weak: b.common}
 	}
-	const included = "le nom de la marque est inclus dans l'adresse"
+	included := tr("le nom de la marque est inclus dans l'adresse", "the address includes the brand's name")
 	skel := skeleton(label)
 	for _, b := range brands {
 		// Sur 3 ou 4 lettres la comparaison visuelle accuserait à tort (ici.fr et LCL).
 		if len(b.label) >= 5 && label != b.label && skel == skeleton(b.label) {
-			return hit(b, "des caractères trompeurs remplacent ceux du vrai nom", true)
+			return hit(b, tr("des caractères trompeurs remplacent ceux du vrai nom", "deceptive characters replace those of the real name"), true)
 		}
 	}
 	joined := strings.ReplaceAll(skel, "-", "")
@@ -163,7 +168,7 @@ func matchLabel(label string, hosted bool) *Imitation {
 			if hosted {
 				return hit(b, included, !b.common)
 			}
-			return hit(b, "le nom est identique mais l'extension est différente", false)
+			return hit(b, tr("le nom est identique mais l'extension est différente", "the name is the same but the extension is different"), false)
 		}
 		if strings.Contains("-"+label+"-", "-"+b.label+"-") || len(b.label) >= 5 && strings.Contains("-"+skel+"-", "-"+skeleton(b.label)+"-") {
 			return hit(b, included, !b.common)
@@ -175,7 +180,7 @@ func matchLabel(label string, hosted bool) *Imitation {
 	}
 	for _, b := range brands {
 		if !b.common && len(b.label) >= 6 && oneEdit(label, b.label) {
-			return hit(b, "une seule lettre diffère du vrai nom", false)
+			return hit(b, tr("une seule lettre diffère du vrai nom", "only one letter differs from the real name"), false)
 		}
 	}
 	return nil

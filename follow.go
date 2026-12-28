@@ -18,14 +18,14 @@ const maxHops = 10
 
 // Trail est le chemin suivi par un lien.
 type Trail struct {
-	Error string   `json:"error"`
+	Error Text     `json:"error"`
 	Steps []string `json:"steps"` // adresses traversées, la dernière est la destination
 	Moved bool     `json:"moved"` // la destination est sur un autre domaine
 
 	Findings []Finding `json:"findings"` // analyse de la page d'arrivée
 	Verdict  string    `json:"verdict"`  // danger ou caution si la page aggrave le résultat, sinon vide
-	Headline string    `json:"headline"`
-	Summary  string    `json:"summary"`
+	Headline Text      `json:"headline"`
+	Summary  Text      `json:"summary"`
 }
 
 // Follow ouvre le lien et suit ses redirections, puis analyse la page d'arrivée sans exécuter son code.
@@ -33,11 +33,11 @@ type Trail struct {
 func (c *Checker) Follow(ctx context.Context, input string) Trail {
 	t, err := parseTarget(input)
 	if err != nil {
-		return Trail{Error: err.Error()}
+		return Trail{Error: textOf(err)}
 	}
 	u, err := cleanURL(input)
 	if err != nil {
-		return Trail{Error: errInput.Error()}
+		return Trail{Error: textOf(err)}
 	}
 	ctx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	defer cancel()
@@ -53,7 +53,7 @@ func (c *Checker) Follow(ctx context.Context, input string) Trail {
 		r.Steps = append(r.Steps, printable(u.String()))
 		next, p, err := nextHop(ctx, client, u)
 		if err != nil {
-			r.Error = "La dernière adresse n'a pas répondu ou sa connexion n'est pas sûre. Le chemin s'arrête là."
+			r.Error = tr("La dernière adresse n'a pas répondu ou sa connexion n'est pas sûre. Le chemin s'arrête là.", "The last address did not answer or its connection is not secure. The path stops there.")
 			break
 		}
 		if next == nil {
@@ -67,28 +67,28 @@ func (c *Checker) Follow(ctx context.Context, input string) Trail {
 			}
 		}
 		if next.Scheme != "http" && next.Scheme != "https" {
-			r.Error = "Le chemin s'arrête là : le lien veut ouvrir une application."
-			r.Findings = append(r.Findings, Finding{warn, "Le lien ouvre une application", "Il utilise une adresse « " + printable(next.Scheme) + " » au lieu d'une page web. N'acceptez pas si votre navigateur vous le propose."})
+			r.Error = tr("Le chemin s'arrête là : le lien veut ouvrir une application.", "The path stops there: the link wants to open an app.")
+			r.Findings = append(r.Findings, Finding{warn, tr("Le lien ouvre une application", "The link opens an app"), tr("Il utilise une adresse « %s » au lieu d'une page web. N'acceptez pas si votre navigateur vous le propose.", "It uses a “%s” address instead of a web page. Do not accept if your browser offers to open it.", printable(next.Scheme))})
 			break
 		}
 		next.User = nil
 		u = next
 		if len(r.Steps) == maxHops {
-			r.Error = "Le lien enchaîne trop de redirections, ce qui est inhabituel."
+			r.Error = tr("Le lien enchaîne trop de redirections, ce qui est inhabituel.", "The link goes through too many redirects, which is unusual.")
 		}
 	}
 	end, err := parseTarget(u.String())
 	r.Moved = err != nil || end.Domain != t.Domain
 	if err != nil {
-		r.Findings = append(r.Findings, Finding{warn, "Le lien mène à une adresse sans nom de domaine", "Un site sérieux n'utilise pas d'adresse IP : " + printable(u.Host) + "."})
+		r.Findings = append(r.Findings, Finding{warn, tr("Le lien mène à une adresse sans nom de domaine", "The link leads to an address with no domain name"), tr("Un site sérieux n'utilise pas d'adresse IP : %s.", "A serious site does not use an IP address: %s.", printable(u.Host))})
 	}
 	if err == nil && r.Moved {
 		if _, known := isOfficial(end); !known {
-			detail := "La destination est " + toUnicode(end.Host) + ". Le verdict affiché concerne le lien de départ : vérifiez aussi la destination."
+			detail := tr("La destination est %s. Le verdict affiché concerne le lien de départ : vérifiez aussi la destination.", "The destination is %s. The verdict shown is about the original link, so check the destination too.", toUnicode(end.Host))
 			if im := findImitation(end); im != nil {
-				detail = "La destination est " + toUnicode(end.Host) + ", qui ressemble à " + im.Brand + " : " + im.How + "."
+				detail = tr("La destination est %s, qui ressemble à %s : %s.", "The destination is %s, which resembles %s: %s.", toUnicode(end.Host), im.Brand, im.How)
 			}
-			r.Findings = append(r.Findings, Finding{warn, "Le lien mène vers un autre domaine", detail})
+			r.Findings = append(r.Findings, Finding{warn, tr("Le lien mène vers un autre domaine", "The link leads to another domain"), detail})
 		}
 	}
 	if page != nil {
