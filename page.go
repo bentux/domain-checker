@@ -16,20 +16,20 @@ import (
 
 const maxPage = 2 << 20
 
-// Page est ce que l'outil retient d'une page. Il n'exécute aucun script et n'affiche rien de son contenu.
+// Page is what the tool keeps from a page. It runs no script and displays none of its content.
 type Page struct {
 	Status   int
-	File     string // nom du fichier si le lien télécharge au lieu d'afficher
+	File     string // file name if the link downloads instead of displaying
 	Title    string
-	Base     string   // adresse de référence des liens relatifs
-	Refresh  string   // redirection écrite dans la page ou l'en-tête
-	Actions  []string // destinations des formulaires qui demandent un secret
+	Base     string   // base address of relative links
+	Refresh  string   // redirect written in the page or the header
+	Actions  []string // destinations of the forms that ask for a secret
 	Password bool
 	Card     bool
-	Login    bool // demande une adresse e-mail ou un identifiant
+	Login    bool // asks for an email address or a login
 	Scripts  bool
-	Partial  bool // une partie du contenu n'a pas pu être lue
-	Text     int  // lettres visibles
+	Partial  bool // part of the content could not be read
+	Text     int  // visible letters
 }
 
 var (
@@ -58,7 +58,7 @@ func readPage(resp *http.Response) Page {
 		return p
 	}
 	p.setRefresh(resp.Header.Get("Refresh"))
-	// Go retire Content-Encoding quand il a décompressé lui-même.
+	// Go removes Content-Encoding when it has decompressed the body itself.
 	if !page || resp.Header.Get("Content-Encoding") != "" || !readable.MatchString(format["charset"]) {
 		p.Partial = true
 		return p
@@ -83,13 +83,13 @@ func (p *Page) addAction(a string) {
 	}
 }
 
-// parse lit la page au fil de l'eau : pas d'arbre en mémoire, donc pas d'imbrication piégée.
+// parse reads the page as it streams: no tree in memory, so no nesting trap.
 func (p *Page) parse(body io.Reader) {
 	limited := &io.LimitedReader{R: body, N: maxPage}
 	z := html.NewTokenizer(limited)
 	z.SetMaxBuf(maxPage)
 	action, secret, inTitle, hidden := "", false, false, 0
-	forms, remote := map[string]string{}, []string{} // champs rattachés à un formulaire par son identifiant
+	forms, remote := map[string]string{}, []string{} // fields attached to a form by its id
 	closeForm := func() {
 		if secret {
 			p.addAction(action)
@@ -125,7 +125,7 @@ func (p *Page) parse(body io.Reader) {
 			t := z.Token()
 			a := map[string]string{}
 			for _, x := range t.Attr {
-				if _, seen := a[x.Key]; !seen { // comme les navigateurs, le premier attribut l'emporte
+				if _, seen := a[x.Key]; !seen { // like browsers, the first attribute wins
 					a[x.Key] = x.Val
 				}
 			}
@@ -181,7 +181,7 @@ func (p *Page) parse(body io.Reader) {
 	}
 }
 
-// resolve lit une adresse écrite dans une page ou un en-tête comme le ferait un navigateur.
+// resolve reads an address written in a page or a header the way a browser would.
 func resolve(base *url.URL, ref string) (*url.URL, error) {
 	ref = strings.NewReplacer("\t", "", "\r", "", "\n", "").Replace(strings.TrimSpace(ref))
 	path, rest := ref, ""
@@ -191,7 +191,7 @@ func resolve(base *url.URL, ref string) (*url.URL, error) {
 	return base.Parse(strings.ReplaceAll(path, `\`, "/") + rest)
 }
 
-// baseOf rend l'adresse de référence de la page.
+// baseOf returns the base address of the page.
 func (p *Page) baseOf(u *url.URL) *url.URL {
 	if p.Base != "" {
 		if b, err := resolve(u, p.Base); err == nil {
@@ -201,7 +201,7 @@ func (p *Page) baseOf(u *url.URL) *url.URL {
 	return u
 }
 
-// judgePage transforme la page d'arrivée en constats. u est son adresse, t son domaine.
+// judgePage turns the final page into findings. u is its address, t its domain.
 func judgePage(p Page, u *url.URL, t Target) []Finding {
 	out := []Finding{}
 	add := func(level string, title, detail Text) { out = append(out, Finding{level, title, detail}) }
@@ -249,10 +249,10 @@ func judgePage(p Page, u *url.URL, t Target) []Finding {
 		}
 	}
 	switch {
-	// Un titre seul ne suffit pas à accuser : revendeurs et connexions d'entreprise citent aussi des marques.
+	// A title alone is not enough to accuse: resellers and company logins mention brands too.
 	case b != nil && !official && secret && !b.common && (t.Shared != "" || findImitation(t) != nil):
 		add(bad, tr("La page se fait passer pour %s", "The page impersonates %s", b.name), tr("Son titre cite %s et elle demande %s, mais l'adresse officielle est %s.", "Its title mentions %s and it asks for %s, but the official address is %s.", b.name, what, b.domains[0]))
-	// Une page courte qui ne demande que l'e-mail est souvent la première étape d'un hameçonnage.
+	// A short page that only asks for the email is often the first step of a phishing attempt.
 	case b != nil && !official && (secret || p.Login && p.Text < 1500):
 		add(warn, tr("La page cite %s et demande %s", "The page mentions %s and asks for %s", b.name, what), tr("L'adresse officielle de cette marque est %s.", "This brand's official address is %s.", b.domains[0]))
 	case b != nil && !official:
@@ -271,7 +271,7 @@ func judgePage(p Page, u *url.URL, t Target) []Finding {
 	return out
 }
 
-// brandIn trouve une marque citée comme mot entier dans un titre.
+// brandIn finds a brand mentioned as a whole word in a title.
 func brandIn(title string) *brand {
 	words := func(s string) string {
 		return " " + strings.Join(strings.FieldsFunc(strings.ToLower(s), func(r rune) bool {

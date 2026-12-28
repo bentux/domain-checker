@@ -16,19 +16,19 @@ const maxSubdomains = 60
 
 type Subdomain struct {
 	Name    string   `json:"name"`
-	Records []Record `json:"records"` // vide : le nom a existé mais ne mène plus nulle part
-	Unknown bool     `json:"unknown"` // le DNS n'a pas répondu
+	Records []Record `json:"records"` // empty: the name once existed but no longer leads anywhere
+	Unknown bool     `json:"unknown"` // DNS did not answer
 }
 
 type SubdomainReport struct {
 	Error   Text        `json:"error"`
-	Partial bool        `json:"partial"` // un des deux registres n'a pas répondu
+	Partial bool        `json:"partial"` // one of the two logs did not answer
 	Total   int         `json:"total"`
 	Names   []Subdomain `json:"names"`
 }
 
-// Subdomains cherche les sous-domaines dans les registres publics de certificats, puis leurs adresses.
-// La liste n'est jamais garantie complète : le DNS ne permet pas d'énumérer un domaine.
+// Subdomains looks for subdomains in the public certificate logs, then for their addresses.
+// The list is never guaranteed to be complete: DNS cannot enumerate a domain.
 func (c *Checker) Subdomains(ctx context.Context, input string) SubdomainReport {
 	t, err := parseTarget(input)
 	if err != nil {
@@ -46,7 +46,7 @@ func (c *Checker) Subdomains(ctx context.Context, input string) SubdomainReport 
 	var errSpotter, errCrtsh error
 	var wg sync.WaitGroup
 	q := url.QueryEscape(t.Domain)
-	// shortcut: première page seulement (10 requêtes par heure sans clé), à paginer si une clé est ajoutée.
+	// shortcut: first page only (10 requests per hour without a key), paginate if a key is added.
 	wg.Go(func() {
 		errSpotter = getJSON(ctx, c.client, c.certspotter+"?include_subdomains=true&expand=dns_names&domain="+q, &spotter)
 	})
@@ -95,7 +95,7 @@ func (c *Checker) Subdomains(ctx context.Context, input string) SubdomainReport 
 	return r
 }
 
-// subdomainsOf garde les noms valides sous domain, sans doublon, les plus courts d'abord.
+// subdomainsOf keeps the valid names under domain, without duplicates, shortest first.
 func subdomainsOf(domain string, raw []string) []string {
 	var out []string
 	for _, n := range raw {

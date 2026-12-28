@@ -1,5 +1,5 @@
 "use strict";
-// Textes de l'interface. Ceux des résultats viennent du Go, avec la même forme { fr, en }.
+// Texts of the interface. Those of the results come from Go, in the same { fr, en } form.
 const ui = {
   input: { fr: "Nom de domaine ou lien à vérifier", en: "Domain name or link to check" },
   submit: { fr: "Vérifier", en: "Check" },

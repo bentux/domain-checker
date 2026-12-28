@@ -11,13 +11,13 @@ import (
 	"golang.org/x/text/language/display"
 )
 
-// Hosting est le réseau qui annonce l'adresse IP, d'après Team Cymru.
+// Hosting is the network that announces the IP address, according to Team Cymru.
 type Hosting struct {
 	Name    string
 	Country Text
 }
 
-// lookupHosting passe par le DNS chiffré : numéro de réseau de l'adresse, puis nom de ce réseau.
+// lookupHosting goes through encrypted DNS: network number of the address, then name of that network.
 func (c *Checker) lookupHosting(ctx context.Context, ip netip.Addr) *Hosting {
 	origin := cymruFields(c.resolve(ctx, cymruName(ip), dnsmessage.TypeTXT))
 	if len(origin) < 3 {
@@ -28,7 +28,7 @@ func (c *Checker) lookupHosting(ctx context.Context, ip netip.Addr) *Hosting {
 	if len(as) < 5 {
 		return nil
 	}
-	// « OVH - OVH SAS, FR » : on garde le nom complet sans le pays.
+	// "OVH - OVH SAS, FR": keep the full name without the country.
 	name := as[4]
 	if _, long, ok := strings.Cut(name, " - "); ok {
 		name = long

@@ -20,37 +20,37 @@ const (
 	unknown = "unknown"
 )
 
-// Finding est une ligne du résultat. Level vaut ok, info, warn, bad ou unknown.
+// Finding is one line of the result. Level is ok, info, warn, bad or unknown.
 type Finding struct {
 	Level  string `json:"level"`
 	Title  Text   `json:"title"`
 	Detail Text   `json:"detail"`
 }
 
-// Report est tout ce que l'interface affiche.
+// Report is everything the interface displays.
 type Report struct {
-	Error    Text      `json:"error"` // saisie invalide : rien d'autre n'est rempli
+	Error    Text      `json:"error"` // invalid input: nothing else is filled in
 	Prefix   string    `json:"prefix"`
 	Domain   string    `json:"domain"`
-	Ascii    string    `json:"ascii"`   // forme technique, seulement si elle diffère
+	Ascii    string    `json:"ascii"`   // technical form, only if it differs
 	Verdict  string    `json:"verdict"` // safe, caution, danger, absent, failed
 	Headline Text      `json:"headline"`
 	Summary  Text      `json:"summary"`
 	Findings []Finding `json:"findings"`
-	Lists    []Finding `json:"lists"` // l'avis de chaque liste, une par ligne
+	Lists    []Finding `json:"lists"` // the opinion of each list, one per line
 	Records  []Record  `json:"records"`
 }
 
 const day = 24 * time.Hour
 
-// judge transforme les observations en rapport. Fonction pure : ni réseau, ni horloge.
+// judge turns the observations into a report. Pure function: no network, no clock.
 func judge(f Facts) Report {
 	t := f.Target
 	r := Report{Domain: toUnicode(t.Domain), Prefix: toUnicode(strings.TrimSuffix(t.Host, t.Domain)), Findings: []Finding{}, Lists: []Finding{}, Records: []Record{}}
 	if r.Prefix+r.Domain != t.Host {
 		r.Ascii = t.Host
 	}
-	// La réponse A manquante peut être compensée par AAAA, qui porte le même code d'existence.
+	// A missing A answer can be made up for by AAAA, which carries the same existence code.
 	base := f.A
 	if base == nil {
 		base = f.AAAA
@@ -67,7 +67,7 @@ func judge(f Facts) Report {
 	add := func(level string, title, detail Text) { r.Findings = append(r.Findings, Finding{level, title, detail}) }
 	incomplete := false
 
-	// Réputation
+	// Reputation
 	var blockers, past, silent []string
 	for _, x := range f.Filters {
 		r.Lists = append(r.Lists, listLine(x, f.KeysErr))
@@ -110,7 +110,7 @@ func judge(f Facts) Report {
 		add(ok, tr("Aucun signalement connu", "No known reports"), detail)
 	}
 
-	// Âge et registre
+	// Age and registry
 	age := time.Duration(-1)
 	if f.Reg != nil && !f.Reg.Created.IsZero() {
 		age = f.Now.Sub(f.Reg.Created)
@@ -193,7 +193,7 @@ func judge(f Facts) Report {
 		add(ok, tr("DNS en ordre", "DNS in order"), detail)
 	}
 
-	// Hébergeur
+	// Host
 	if f.Hosting != nil {
 		detail := tr("Pays où ce réseau est enregistré : %s. Le serveur peut se trouver ailleurs.", "Country where this network is registered: %s. The server may be elsewhere.", f.Hosting.Country)
 		if relay.MatchString(f.Hosting.Name) {
@@ -205,7 +205,7 @@ func judge(f Facts) Report {
 		add(info, tr("Clés illisibles", "Unreadable keys"), tr("Vos clés enregistrées n'ont pas pu être lues. Saisissez-les à nouveau dans « Listes supplémentaires ».", "Your saved keys could not be read. Enter them again under “Extra lists”."))
 	}
 
-	// Certificat
+	// Certificate
 	if f.CertTried {
 		var certErr *tls.CertificateVerificationError
 		switch {
@@ -222,7 +222,7 @@ func judge(f Facts) Report {
 		}
 	}
 
-	// Messagerie
+	// Email
 	if t.Shared == "" && f.MX != nil && f.TXT != nil && f.DMARC != nil {
 		spf, dmarc := hasPrefix(f.TXT, "v=spf1"), hasPrefix(f.DMARC, "v=dmarc1")
 		switch {
@@ -255,7 +255,7 @@ func judge(f Facts) Report {
 	return r
 }
 
-// conclude choisit le verdict d'après le constat le plus grave. Une donnée importante manquante exclut le vert.
+// conclude picks the verdict from the most serious finding. Missing important data rules out green.
 func conclude(r *Report, incomplete, ageUnknown bool) {
 	first := map[string]Text{}
 	for _, x := range r.Findings {
@@ -282,7 +282,7 @@ func conclude(r *Report, incomplete, ageUnknown bool) {
 	}
 }
 
-// judgeAbsent traite les noms que le DNS déclare inexistants.
+// judgeAbsent handles names that DNS declares nonexistent.
 func judgeAbsent(f Facts, r Report) Report {
 	r.Verdict, r.Headline = "absent", tr("Ce domaine n'existe pas", "This domain does not exist")
 	r.Summary = tr("Aucune adresse ne correspond à ce nom. Vérifiez l'orthographe, et méfiez-vous d'un message qui l'utilise.", "No address matches this name. Check the spelling, and be wary of any message that uses it.")
@@ -319,7 +319,7 @@ func contains(rs []Record, r Record) bool {
 
 var relay = regexp.MustCompile(`(?i)cloudflare|akamai|fastly`)
 
-// listLine résume l'avis d'une seule liste, y compris quand elle n'a rien pu dire.
+// listLine sums up the opinion of a single list, even when it could not say anything.
 func listLine(x FilterResult, keysErr error) Finding {
 	switch {
 	case x.Blocked:
@@ -342,7 +342,7 @@ func listLine(x FilterResult, keysErr error) Finding {
 	return Finding{ok, same(x.Name), tr("Rien trouvé", "Nothing found")}
 }
 
-// googleNote : mention exigée par les conditions de Safe Browsing.
+// googleNote: wording required by the Safe Browsing terms.
 func googleNote(blockers []string) Text {
 	if slices.Contains(blockers, "Google Safe Browsing") {
 		return tr(" Avis fourni par Google, qui ne garantit pas son exactitude.", " Advisory provided by Google, which does not guarantee its accuracy.")
@@ -350,7 +350,7 @@ func googleNote(blockers []string) Text {
 	return Text{}
 }
 
-// stopped rend le statut du registre qui indique une suspension ou une suppression, sinon une chaîne vide.
+// stopped returns the registry status that shows a suspension or deletion, otherwise an empty string.
 func stopped(status []string) string {
 	for _, s := range status {
 		switch strings.ToLower(s) {
