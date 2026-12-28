@@ -24,6 +24,15 @@ type App struct {
 // Check est appelée par app.js sous le nom window.go.main.App.Check.
 func (a *App) Check(input string) Report { return a.checker.Check(a.ctx, input) }
 
+// Follow et Subdomains contactent des services de plus : l'interface ne les appelle qu'à la demande.
+func (a *App) Follow(input string) Trail { return a.checker.Follow(a.ctx, input) }
+
+func (a *App) Subdomains(input string) SubdomainReport { return a.checker.Subdomains(a.ctx, input) }
+
+func (a *App) LoadKeys() (Keys, error) { return loadKeys() }
+
+func (a *App) SaveKeys(k Keys) error { return saveKeys(k) }
+
 func main() {
 	assets, err := fs.Sub(frontend, "frontend")
 	if err != nil {

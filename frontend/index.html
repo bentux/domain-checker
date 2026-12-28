@@ -35,11 +35,46 @@
 
 <main id="main" hidden>
   <ul id="findings"></ul>
+  <section id="page">
+    <button id="follow" class="second">Ouvrir et analyser la page</button>
+    <p id="follow-note">L'outil suit le lien jusqu'au bout et lit la page sans l'afficher. L'expéditeur pourra voir que le lien a été ouvert.</p>
+    <div id="trail" aria-live="polite" hidden>
+      <h2>Chemin suivi par le lien</h2>
+      <ol id="steps"></ol>
+      <p id="trail-error"></p>
+      <button id="next" class="second">Vérifier la destination</button>
+    </div>
+  </section>
+  <details id="subs">
+    <summary>Sous-domaines</summary>
+    <p id="subs-note" aria-live="polite"></p>
+    <table id="subs-table" hidden><thead><tr><th scope="col">Nom</th><th scope="col">Type</th><th scope="col">Valeur</th></tr></thead><tbody id="subs-rows"></tbody></table>
+  </details>
   <details id="records">
     <summary>Enregistrements DNS</summary>
     <table><thead><tr><th scope="col">Type</th><th scope="col">Valeur</th></tr></thead><tbody id="rows"></tbody></table>
   </details>
 </main>
+
+<footer><button id="open-keys" class="link">Listes supplémentaires</button></footer>
+
+<dialog id="keys" aria-labelledby="keys-title">
+  <form id="keys-form">
+    <h2 id="keys-title">Listes supplémentaires</h2>
+    <p>L'outil fonctionne sans ces clés. Elles sont gratuites pour un usage personnel et ajoutent deux listes de sites malveillants.</p>
+    <label for="key-urlhaus">Clé URLhaus</label>
+    <input id="key-urlhaus" type="password" autocomplete="off" maxlength="200">
+    <p class="hint">À créer sur auth.abuse.ch. URLhaus reçoit le domaine vérifié.</p>
+    <label for="key-google">Clé Google Safe Browsing</label>
+    <input id="key-google" type="password" autocomplete="off" maxlength="200">
+    <p class="hint">À créer sur console.cloud.google.com, API « Safe Browsing ». Google reçoit l'adresse vérifiée sans ses paramètres, peut la réutiliser et ne garantit pas l'exactitude de ses avis.</p>
+    <p id="keys-error" role="alert"></p>
+    <div class="field">
+      <button id="keys-save" class="second">Enregistrer</button>
+      <button id="keys-close" type="button" class="link">Annuler</button>
+    </div>
+  </form>
+</dialog>
 <script src="app.js"></script>
 </body>
 </html>

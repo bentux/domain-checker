@@ -21,8 +21,8 @@ var brands = func() (out []brand) {
 		out = append(out, brand{name, label, domains, common})
 	}
 	add(false, "PayPal", "paypal.com", "paypal.fr", "paypal.me", "paypalobjects.com")
-	add(false, "Google", "google.com", "google.fr", "youtube.com", "gmail.com", "googleapis.com", "gstatic.com")
-	add(false, "Microsoft", "microsoft.com", "live.com", "office.com", "outlook.com", "microsoftonline.com", "windows.com", "microsoft365.com")
+	add(false, "Google", "google.com", "google.fr", "youtube.com", "gmail.com", "googleapis.com", "gstatic.com", "google")
+	add(false, "Microsoft", "microsoft.com", "live.com", "office.com", "outlook.com", "microsoftonline.com", "windows.com", "microsoft365.com", "microsoft")
 	add(false, "Office 365", "office365.com")
 	add(false, "OneDrive", "onedrive.com")
 	add(true, "Apple", "apple.com", "icloud.com")
@@ -53,7 +53,7 @@ var brands = func() (out []brand) {
 	add(true, "Visa", "visa.com", "visa.fr")
 	add(false, "Airbnb", "airbnb.com", "airbnb.fr")
 	add(true, "Booking", "booking.com")
-	add(false, "eBay", "ebay.com", "ebay.fr")
+	add(false, "eBay", "ebay.com", "ebay.fr", "ebay.co.uk", "ebay.de", "ebay.es", "ebay.it", "ebay.be", "ebay.ch")
 	add(false, "AliExpress", "aliexpress.com")
 	add(false, "DHL", "dhl.com", "dhl.fr", "dhl.de")
 	add(false, "FedEx", "fedex.com")
@@ -65,7 +65,7 @@ var brands = func() (out []brand) {
 	add(false, "La Banque Postale", "labanquepostale.fr")
 	add(false, "Crédit Agricole", "credit-agricole.fr", "credit-agricole.com")
 	add(false, "Crédit Mutuel", "creditmutuel.fr", "creditmutuel.com")
-	add(false, "BNP Paribas", "bnpparibas.com", "bnpparibas.fr", "bnpparibas.net")
+	add(false, "BNP Paribas", "bnpparibas.com", "bnpparibas.fr", "bnpparibas.net", "bnpparibas")
 	add(false, "Société Générale", "societegenerale.fr", "societegenerale.com")
 	add(false, "Caisse d'Épargne", "caisse-epargne.fr")
 	add(false, "Banque Populaire", "banquepopulaire.fr")
@@ -73,7 +73,7 @@ var brands = func() (out []brand) {
 	add(false, "Boursorama", "boursorama.com")
 	add(false, "Fortuneo", "fortuneo.fr")
 	add(false, "LCL", "lcl.fr")
-	add(true, "Orange", "orange.fr", "orange.com")
+	add(true, "Orange", "orange.fr", "orange.com", "orange")
 	add(true, "Free", "free.fr")
 	add(false, "SFR", "sfr.fr", "sfr.com")
 	add(false, "Bouygues Telecom", "bouyguestelecom.fr")
@@ -86,11 +86,11 @@ var brands = func() (out []brand) {
 	add(false, "France Travail", "francetravail.fr")
 	add(false, "FranceConnect", "franceconnect.gouv.fr")
 	add(false, "SNCF Connect", "sncf-connect.com", "sncf.com")
-	add(false, "SNCF", "sncf.com", "sncf-connect.com", "sncf-voyageurs.com")
+	add(false, "SNCF", "sncf.com", "sncf-connect.com", "sncf-voyageurs.com", "sncf")
 	add(false, "Leboncoin", "leboncoin.fr")
 	add(false, "Vinted", "vinted.fr", "vinted.com")
 	add(false, "Cdiscount", "cdiscount.com")
-	add(false, "Doctolib", "doctolib.fr", "doctolib.com")
+	add(false, "Doctolib", "doctolib.fr", "doctolib.com", "doctolib.de", "doctolib.it")
 	add(false, "Netatmo", "netatmo.com")
 	add(true, "Carrefour", "carrefour.fr", "carrefour.com")
 	add(true, "Leclerc", "leclerc.fr", "e.leclerc", "leclercdrive.fr")
@@ -128,7 +128,8 @@ func findImitation(t Target) *Imitation {
 	sub := "." + strings.TrimSuffix(t.Host, t.Domain)
 	for _, b := range brands {
 		for _, d := range b.domains {
-			if strings.Contains(sub, "."+d+".") {
+			// Une extension de marque (« .orange ») seule ne prouve rien.
+			if strings.Contains(d, ".") && strings.Contains(sub, "."+d+".") {
 				return &Imitation{Brand: b.name, Official: b.domains[0], How: "l'adresse officielle « " + d + " » est placée au début pour tromper", Strong: true}
 			}
 		}

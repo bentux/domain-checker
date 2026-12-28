@@ -100,7 +100,7 @@ func good(host string) Facts {
 	a.addrs = []netip.Addr{netip.MustParseAddr("93.184.216.34")}
 	return Facts{Target: tg, Now: now, A: a, AAAA: &dnsAnswer{}, NS: ans("NS", "ns1."+tg.Domain), MX: ans("MX", "10 mail."+tg.Domain),
 		TXT: ans("TXT", "v=spf1 -all"), DMARC: ans("TXT", "v=DMARC1; p=reject"), CAA: &dnsAnswer{},
-		Filters: []FilterResult{{"Quad9", true, false}, {"Cloudflare Security", true, false}},
+		Filters: []FilterResult{{Name: "Quad9", Answered: true}, {Name: "Cloudflare Security", Answered: true}},
 		Reg:     &Registration{Created: now.AddDate(-12, 0, 0), Expires: now.AddDate(1, 0, 0), Registrar: "Gandi"},
 		Cert:    &x509.Certificate{NotAfter: now.AddDate(0, 2, 0)}, CertTried: true}
 }
@@ -112,16 +112,21 @@ func TestVerdict(t *testing.T) {
 		host, want string
 		change     func(*Facts)
 	}{
-		"sain":                     {"exemple.fr", "safe", func(f *Facts) {}},
-		"bloqué":                   {"exemple.fr", "danger", func(f *Facts) { f.Filters[0].Blocked = true }},
-		"récent":                   {"exemple.fr", "caution", young},
-		"imitation récente":        {"paypal-client.fr", "danger", young},
-		"imitation ancienne":       {"paypal-client.fr", "caution", func(f *Facts) {}},
-		"caractères trompeurs":     {"paypa1.com", "caution", func(f *Facts) {}},
-		"homonyme ancien":          {"paypal.be", "safe", func(f *Facts) {}},
-		"mot courant ancien":       {"orange-county.com", "safe", func(f *Facts) {}},
-		"mot courant récent":       {"orange-county.com", "caution", young},
-		"filtres muets":            {"exemple.fr", "caution", func(f *Facts) { f.Filters[0].Answered = false; f.Filters[1].Answered = false }},
+		"sain":                 {"exemple.fr", "safe", func(f *Facts) {}},
+		"bloqué":               {"exemple.fr", "danger", func(f *Facts) { f.Filters[0].Blocked = true }},
+		"récent":               {"exemple.fr", "caution", young},
+		"imitation récente":    {"paypal-client.fr", "danger", young},
+		"imitation ancienne":   {"paypal-client.fr", "caution", func(f *Facts) {}},
+		"caractères trompeurs": {"paypa1.com", "caution", func(f *Facts) {}},
+		"homonyme ancien":      {"paypal.be", "safe", func(f *Facts) {}},
+		"mot courant ancien":   {"orange-county.com", "safe", func(f *Facts) {}},
+		"mot courant récent":   {"orange-county.com", "caution", young},
+		"filtres muets":        {"exemple.fr", "caution", func(f *Facts) { f.Filters[0].Answered = false; f.Filters[1].Answered = false }},
+		"clé refusée":          {"exemple.fr", "safe", func(f *Facts) { f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", BadKey: true}) }},
+		"signalé autrefois": {"exemple.fr", "caution", func(f *Facts) {
+			f.Filters = append(f.Filters, FilterResult{Name: "URLhaus", Answered: true, Past: true})
+		}},
+		"hébergeur connu":          {"exemple.fr", "safe", func(f *Facts) { f.Hosting = &Hosting{"Cloudflare, Inc.", "États-Unis"} }},
 		"un filtre muet":           {"exemple.fr", "safe", func(f *Facts) { f.Filters[0].Answered = false }},
 		"registre en panne":        {"exemple.fr", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errors.New("panne") }},
 		"registre muet par choix":  {"exemple.de", "caution", func(f *Facts) { f.Reg, f.RegErr = nil, errNoRDAP }},
@@ -196,6 +201,7 @@ func TestCheckEndToEnd(t *testing.T) {
 	})
 	c := newChecker()
 	c.client.Transport = srv.Client().Transport
+	c.keys = func() (Keys, error) { return Keys{}, nil }
 	c.resolvers = []string{srv.URL + "/absent", srv.URL + "/dns"} // le premier tombe en panne : secours
 	c.bootstrap = srv.URL + "/boot"
 	c.dialCert = func(context.Context, string, netip.Addr) (*x509.Certificate, error) {
@@ -229,6 +235,7 @@ func TestBlocked(t *testing.T) {
 	}{
 		"normal": {ans(real), ans(real), false}, "Cloudflare": {ans(real), ans(zero), true}, "leurre": {ans(real, zero), ans(zero), true},
 		"0.0.0.0 d'origine": {ans(zero), ans(zero), false}, "Quad9": {ans(real), nx, true}, "muet": {ans(real), nil, false},
+		"DNS4EU":        {ans(real), ans(dns4euWarning), true},
 		"cache négatif": {ans(real), &dnsAnswer{rcode: dnsmessage.RCodeNameError, authority: 1}, false},
 	} {
 		if blocked(c.neutral, c.filtered) != c.want {
@@ -253,7 +260,7 @@ func FuzzParseDNS(f *testing.F) {
 	f.Fuzz(func(t *testing.T, b []byte) { _, _ = parseDNS(b) })
 }
 
-// LIVE=domaine1,domaine2 go test -run TestLive -v : interroge les vrais services.
+// LIVE=domaine1,domaine2 go test -run TestLive -v : interroge les vrais services. PAGES=1 ouvre aussi les pages.
 func TestLive(t *testing.T) {
 	if os.Getenv("LIVE") == "" {
 		t.Skip("LIVE non défini")
@@ -261,5 +268,14 @@ func TestLive(t *testing.T) {
 	for _, d := range strings.Split(os.Getenv("LIVE"), ",") {
 		out, _ := json.MarshalIndent(newChecker().Check(context.Background(), d), "", " ")
 		t.Logf("%s\n%s", d, out)
+		if os.Getenv("PAGES") != "" {
+			c := newChecker()
+			out, _ = json.MarshalIndent(c.Follow(context.Background(), d), "", " ")
+			t.Logf("page\n%s", out)
+			subs := c.Subdomains(context.Background(), d)
+			subs.Names = subs.Names[:min(3, len(subs.Names))]
+			out, _ = json.MarshalIndent(subs, "", " ")
+			t.Logf("sous-domaines\n%s", out)
+		}
 	}
 }
