@@ -2,7 +2,7 @@
 
 ## Overview
 
-The application is a single Go executable. Wails displays `frontend/` in a WebView2 window and connects the JavaScript to Go through the methods of `App`: `Check`, `Follow`, `Subdomains`, `LoadKeys` and `SaveKeys`.
+The application is a single Go executable. The code is in `app/`. Wails displays `frontend/` in a WebView2 window and connects the JavaScript to Go through the methods of `App`: `Check`, `Follow`, `Subdomains`, `LoadKeys` and `SaveKeys`.
 
 ```mermaid
 flowchart LR
@@ -24,6 +24,8 @@ flowchart LR
 Collecting (`gather`) and judging (`judge`) are separate: `judge` makes no network call, so every rule can be tested offline.
 
 ## Files
+
+Paths are relative to `app/`.
 
 | File | Role |
 | --- | --- |
@@ -107,7 +109,7 @@ Page analysis goes through the same `conclude` function, and can only make the d
 ```sh
 go install github.com/tc-hib/go-winres@v0.3.3
 ./build.sh                                       # Linux, macOS or Git Bash
-go test .                                        # offline
-LIVE=laposte.fr,example.com go test -run TestLive -v .   # real services, PAGES=1 to open the pages too
-go test -run xxx -fuzz FuzzParseTarget -fuzztime 20s .
+go test ./app                                    # offline
+LIVE=laposte.fr,example.com go test -run TestLive -v ./app   # real services, PAGES=1 to open the pages too
+go test -run xxx -fuzz FuzzParseTarget -fuzztime 20s ./app
 ```
