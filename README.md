@@ -2,7 +2,7 @@
 
 Paste a domain name or a link: the tool tells you whether it looks legitimate, and why.
 
-- **Run**: double-click `DomainChecker.exe` (Windows 10 or 11, 64-bit). Nothing to install.
+- **Run**: download `DomainChecker.exe` from the [latest release](https://github.com/bentux/domain-checker/releases/latest) and double-click it (Windows 10 or 11, 64-bit). Nothing to install. The exe is not signed, so Windows may show a warning.
 - **Language**: French or English, at the top right of the window. The first launch follows the Windows language.
 - **Build**: `./build.sh`. **Test**: `go test .`
 
@@ -21,3 +21,7 @@ WebView2 keeps its files in `%APPDATA%\DomainChecker.exe`, including the chosen 
 
 The inner workings are described in [docs/CODE.md](docs/CODE.md) and the versions in [CHANGELOG.md](CHANGELOG.md).
 Font: Atkinson Hyperlegible Next, OFL license (`frontend/atkinson-LICENSE.txt`).
+
+## License
+
+[MIT](LICENSE). The licenses of the libraries included in the exe are in [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt).
